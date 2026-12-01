@@ -19,6 +19,27 @@
 
 React · TypeScript · TanStack Query · Tailwind · ASP.NET Core · EF Core · MariaDB · gRPC · AngleSharp
 
+## Development
+
+Requirements: [.NET 10 SDK](https://dotnet.microsoft.com/download), [Node.js 24+](https://nodejs.org) and Docker.
+
+```sh
+# Database (needed from the database milestone on)
+cp .env.example .env            # then set real passwords in .env
+docker compose -f docker-compose.dev.yml up -d
+
+# Backend: API on http://localhost:5080
+cd backend
+dotnet run --project src/Lectern.Api
+dotnet test --solution Lectern.slnx
+
+# Frontend: http://localhost:5173 (proxies /api to the backend)
+cd frontend
+npm install
+npm run dev
+npm run lint && npm run typecheck && npm test
+```
+
 ## License
 
 [GNU AGPL-3.0](LICENSE). If you run a modified version as a service for others, you must share your changes.

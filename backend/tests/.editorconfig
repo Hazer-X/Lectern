@@ -1,0 +1,5 @@
+# Test-only analyzer settings (production code keeps the full rule set).
+
+[*.cs]
+# Test names use Method_ExpectedResult.
+dotnet_diagnostic.CA1707.severity = none

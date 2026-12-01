@@ -19,6 +19,7 @@ coverage*/
 # Node / frontend
 node_modules/
 dist/
+*.local
 dev-dist/
 *.tsbuildinfo
 playwright-report/

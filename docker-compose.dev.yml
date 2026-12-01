@@ -1,0 +1,26 @@
+# Local development database. Start with:  docker compose -f docker-compose.dev.yml up -d
+# Passwords come from .env (copy .env.example to .env and change them). .env is never committed.
+name: lectern-dev
+
+services:
+  mariadb:
+    image: mariadb:11.8
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?Set MARIADB_ROOT_PASSWORD in .env}
+      MARIADB_DATABASE: lectern
+      MARIADB_USER: lectern
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD:?Set MARIADB_PASSWORD in .env}
+    ports:
+      # Bound to localhost only, so the database is never exposed to the network.
+      - '127.0.0.1:3306:3306'
+    volumes:
+      - mariadb-data:/var/lib/mysql
+    healthcheck:
+      test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  mariadb-data:
