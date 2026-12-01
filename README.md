@@ -43,6 +43,22 @@ npm run dev
 npm run lint && npm run typecheck && npm test
 ```
 
+## Configuration
+
+Settings are environment variables (or `appsettings.json`).
+
+| Variable | Default | Description |
+|---|---|---|
+| `ConnectionStrings__Lectern` | — | MariaDB connection string |
+| `Auth__RegistrationEnabled` | `false` | Allow sign-ups after the first user (the first user is always allowed and becomes admin) |
+| `Auth__AttemptsPerMinute` | `10` | Sign-in and sign-up attempts per client IP per minute |
+| `Auth__Oidc__Authority` | — | OpenID Connect issuer URL, e.g. `https://auth.example.com/application/o/lectern/` |
+| `Auth__Oidc__ClientId` | — | OIDC client ID |
+| `Auth__Oidc__ClientSecret` | — | OIDC client secret |
+| `Auth__Oidc__DisplayName` | `Single sign-on` | Button label on the sign-in page |
+
+Single sign-on is enabled when `Authority` and `ClientId` are set. Register `https://<your-lectern-host>/signin-oidc` as the redirect URI at your provider. A provider account that signs in for the first time gets a new Lectern account (subject to `Auth__RegistrationEnabled`); it is never linked to an existing account by name or email.
+
 ## License
 
 [GNU AGPL-3.0](LICENSE). If you run a modified version as a service for others, you must share your changes.

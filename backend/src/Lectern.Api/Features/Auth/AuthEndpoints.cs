@@ -1,8 +1,6 @@
-using Lectern.Api.Data;
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 
 namespace Lectern.Api.Features.Auth;
 
@@ -13,12 +11,9 @@ public static class AuthEndpoints
     public sealed record UserResponse(Guid Id, string UserName, bool IsAdmin);
     public sealed record AntiforgeryTokenResponse(string Token);
 
-    /// <summary>What the sign-in page should offer. Registration is open for the first user, or when enabled.</summary>
-    public sealed record AuthOptionsResponse(bool RegistrationOpen);
-
-    // One registration at a time, so two simultaneous first sign-ups can't both become admin
-    // (Lectern runs as a single Api instance).
-    private static readonly SemaphoreSlim RegistrationLock = new(1, 1);
+    /// <summary>What the sign-in page should offer. <see cref="Oidc"/> is null unless single sign-on is configured.</summary>
+    public sealed record AuthOptionsResponse(bool RegistrationOpen, OidcProviderResponse? Oidc);
+    public sealed record OidcProviderResponse(string DisplayName);
 
     // Checked against when the username doesn't exist, so response time doesn't reveal which usernames exist.
     private static readonly string DummyPasswordHash = new PasswordHasher<AppUser>().HashPassword(new AppUser(), "not-a-real-password");
@@ -39,16 +34,16 @@ public static class AuthEndpoints
         new(antiforgery.GetAndStoreTokens(context).RequestToken!);
 
     private static async Task<AuthOptionsResponse> GetOptionsAsync(
-        UserManager<AppUser> users, IOptions<AuthOptions> options, CancellationToken cancellationToken) =>
-        new(RegistrationOpen: options.Value.RegistrationEnabled || !await users.Users.AnyAsync(cancellationToken));
+        UserRegistration registration, IAuthenticationSchemeProvider schemes, CancellationToken cancellationToken) =>
+        new(
+            RegistrationOpen: await registration.IsOpenAsync(cancellationToken),
+            Oidc: await schemes.GetSchemeAsync(OidcEndpoints.Scheme) is { } oidc ? new OidcProviderResponse(oidc.DisplayName ?? oidc.Name) : null);
 
     private static async Task<IResult> RegisterAsync(
         RegisterRequest request,
-        LecternDbContext db,
+        UserRegistration registration,
         UserManager<AppUser> users,
-        RoleManager<IdentityRole<Guid>> roles,
         SignInManager<AppUser> signIn,
-        IOptions<AuthOptions> options,
         CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(request.UserName) || string.IsNullOrEmpty(request.Password))
@@ -56,40 +51,16 @@ public static class AuthEndpoints
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["credentials"] = ["Username and password are required."] });
         }
 
-        await RegistrationLock.WaitAsync(cancellationToken);
-        try
+        var password = request.Password;
+        switch (await registration.RegisterAsync(request.UserName.Trim(), user => users.AddPasswordAsync(user, password), cancellationToken))
         {
-            var isFirstUser = !await users.Users.AnyAsync(cancellationToken);
-            if (!isFirstUser && !options.Value.RegistrationEnabled)
-            {
+            case RegistrationResult.Created created:
+                await signIn.SignInAsync(created.User, isPersistent: false);
+                return Results.Ok(new UserResponse(created.User.Id, created.User.UserName!, created.IsAdmin));
+            case RegistrationResult.Invalid invalid:
+                return Results.ValidationProblem(invalid.Errors.GroupBy(e => e.Code).ToDictionary(g => g.Key, g => g.Select(e => e.Description).ToArray()));
+            default:
                 return Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: "Registration is closed.");
-            }
-
-            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-            var user = new AppUser { UserName = request.UserName.Trim() };
-            var created = await users.CreateAsync(user, request.Password);
-            if (!created.Succeeded)
-            {
-                return Results.ValidationProblem(created.Errors.GroupBy(e => e.Code).ToDictionary(g => g.Key, g => g.Select(e => e.Description).ToArray()));
-            }
-
-            if (isFirstUser)
-            {
-                if (!await roles.RoleExistsAsync(AuthSetup.AdminRole))
-                {
-                    await roles.CreateAsync(new IdentityRole<Guid>(AuthSetup.AdminRole));
-                }
-
-                await users.AddToRoleAsync(user, AuthSetup.AdminRole);
-            }
-
-            await transaction.CommitAsync(cancellationToken);
-            await signIn.SignInAsync(user, isPersistent: false);
-            return Results.Ok(new UserResponse(user.Id, user.UserName, IsAdmin: isFirstUser));
-        }
-        finally
-        {
-            RegistrationLock.Release();
         }
     }
 

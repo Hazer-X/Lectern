@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 
 namespace Lectern.Api.Features.Auth;
 
@@ -17,6 +18,19 @@ public sealed class AuthOptions
 
     /// <summary>Login and registration attempts allowed per client IP per minute.</summary>
     public int AttemptsPerMinute { get; set; } = 10;
+}
+
+/// <summary>Optional OpenID Connect provider ("Auth:Oidc" section; environment variables Auth__Oidc__Authority, ...).</summary>
+public sealed class OidcSettings
+{
+    public string? Authority { get; set; }
+    public string? ClientId { get; set; }
+    public string? ClientSecret { get; set; }
+
+    /// <summary>Shown on the sign-in button.</summary>
+    public string DisplayName { get; set; } = "Single sign-on";
+
+    public bool IsEnabled => !string.IsNullOrWhiteSpace(Authority) && !string.IsNullOrWhiteSpace(ClientId);
 }
 
 public static class AuthSetup
@@ -51,6 +65,26 @@ public static class AuthSetup
         authentication.AddIdentityCookies();
         authentication.AddScheme<AuthenticationSchemeOptions, ApiTokenAuthenticationHandler>(
             ApiTokenAuthenticationHandler.SchemeName, configureOptions: null);
+
+        var oidc = configuration.GetSection("Auth:Oidc").Get<OidcSettings>() ?? new OidcSettings();
+        if (oidc.IsEnabled)
+        {
+            authentication.AddOpenIdConnect(OidcEndpoints.Scheme, oidc.DisplayName, options =>
+            {
+                // The provider's answer lands in Identity's short-lived external cookie; OidcEndpoints takes it from there.
+                options.SignInScheme = IdentityConstants.ExternalScheme;
+                options.Authority = oidc.Authority;
+                options.ClientId = oidc.ClientId;
+                options.ClientSecret = oidc.ClientSecret;
+                options.ResponseType = OpenIdConnectResponseType.Code;
+                options.UsePkce = true;
+                options.Scope.Add("email");
+                options.GetClaimsFromUserInfoEndpoint = true;
+                options.SaveTokens = false;
+            });
+        }
+
+        services.AddScoped<UserRegistration>();
 
         services.ConfigureApplicationCookie(options =>
         {

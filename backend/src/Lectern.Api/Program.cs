@@ -19,6 +19,7 @@ app.UseLecternAuth();
 
 app.MapHealthChecks("/healthz").AllowAnonymous();
 app.MapAuthEndpoints();
+app.MapOidcEndpoints();
 app.MapTokenEndpoints();
 
 app.Run();

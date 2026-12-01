@@ -9,6 +9,8 @@ export interface User {
 
 export interface AuthOptions {
   registrationOpen: boolean
+  /** Null unless the server has single sign-on configured. */
+  oidc: { displayName: string } | null
 }
 
 export interface Credentials {

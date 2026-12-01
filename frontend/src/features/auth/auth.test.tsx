@@ -79,6 +79,36 @@ describe('signing in', () => {
   })
 })
 
+describe('single sign-on', () => {
+  test('offers the provider when the server has one, keeping where the user was going', async () => {
+    fakeApi({
+      'GET /api/auth/options': () =>
+        json(200, { registrationOpen: false, oidc: { displayName: 'Example SSO' } }),
+    })
+    renderApp('/login?returnTo=%2Farticles%2F5')
+
+    const link = await screen.findByRole('link', { name: 'Sign in with Example SSO' })
+    expect(link).toHaveAttribute('href', '/api/auth/oidc/login?returnTo=%2Farticles%2F5')
+  })
+
+  test('is not offered when the server has none', async () => {
+    fakeApi()
+    renderApp('/login')
+
+    await screen.findByRole('heading', { name: 'Sign in' })
+    expect(screen.queryByRole('link', { name: /Sign in with/ })).not.toBeInTheDocument()
+  })
+
+  test('explains why a single sign-on attempt was refused', async () => {
+    fakeApi()
+    renderApp('/login?error=registration-closed')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'That account is not registered here, and registration is closed.',
+    )
+  })
+})
+
 describe('registering', () => {
   test('the first user registers and lands in their library', async () => {
     const { calls } = fakeApi({

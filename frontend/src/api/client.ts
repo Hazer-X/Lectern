@@ -67,8 +67,9 @@ async function toApiError(response: Response): Promise<ApiError> {
   return new ApiError(response.status, problem.title ?? response.statusText, problem.errors)
 }
 
-/** A sentence to show the user for any error thrown by api(). */
+/** A sentence to show the user for any error thrown by api(), or a message the page already has. */
 export function errorMessage(error: unknown): string {
+  if (typeof error === 'string') return error
   if (!(error instanceof ApiError))
     return 'Could not reach the server. Check your connection and try again.'
   if (error.status === 429) return 'Too many attempts. Wait a minute and try again.'

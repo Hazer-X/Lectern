@@ -18,7 +18,7 @@ export function json(status: number, body?: unknown): Response {
 
 const defaults: Record<string, Handler> = {
   'GET /api/auth/antiforgery': () => json(200, { token: 'test-antiforgery-token' }),
-  'GET /api/auth/options': () => json(200, { registrationOpen: false }),
+  'GET /api/auth/options': () => json(200, { registrationOpen: false, oidc: null }),
   'GET /api/auth/me': () => json(401, { title: 'Unauthorized' }),
 }
 

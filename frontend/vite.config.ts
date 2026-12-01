@@ -11,6 +11,8 @@ export default defineConfig({
     proxy: {
       '/api': apiUrl,
       '/healthz': apiUrl,
+      // Single sign-on callback from the identity provider.
+      '/signin-oidc': apiUrl,
     },
   },
   test: {
