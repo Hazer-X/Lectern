@@ -27,7 +27,7 @@ public static class AuthSetup
     /// <summary>The only policy that accepts personal API tokens (besides the cookie). Used by the save endpoint alone.</summary>
     public const string SaveApiPolicy = "SaveApi";
 
-    public static IServiceCollection AddLecternAuth(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddLecternAuth(this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
     {
         services.Configure<AuthOptions>(configuration.GetSection("Auth"));
 
@@ -76,7 +76,9 @@ public static class AuthSetup
         {
             options.HeaderName = AntiforgeryValidationMiddleware.HeaderName;
             options.Cookie.Name = "lectern.af";
-            options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+            // With Always, ASP.NET Core refuses anti-forgery on any non-HTTPS request. Development runs on
+            // http://localhost behind the Vite proxy; production must see HTTPS (directly or via forwarded headers).
+            options.Cookie.SecurePolicy = environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
             options.Cookie.SameSite = SameSiteMode.Strict;
         });
 

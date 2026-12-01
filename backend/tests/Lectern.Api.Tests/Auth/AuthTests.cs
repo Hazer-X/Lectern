@@ -27,6 +27,20 @@ public sealed class AuthTests(MariaDbFixture database)
     }
 
     [Fact]
+    public async Task Options_ShowRegistrationOpenOnlyUntilTheFirstUser()
+    {
+        await using var api = await LecternApiFactory.StartAsync(database);
+        using var client = api.CreateApiClient();
+
+        var before = await ApiClient.ReadAsync<AuthEndpoints.AuthOptionsResponse>(await client.GetAsync("/api/auth/options"));
+        await RegisterAsync(api, "alice");
+        var after = await ApiClient.ReadAsync<AuthEndpoints.AuthOptionsResponse>(await client.GetAsync("/api/auth/options"));
+
+        Assert.True(before.RegistrationOpen);
+        Assert.False(after.RegistrationOpen);
+    }
+
+    [Fact]
     public async Task LaterUser_CanRegisterWhenEnabled_AndIsNotAdmin()
     {
         await using var api = await LecternApiFactory.StartAsync(database, new() { [RegistrationEnabled] = "true" });
@@ -106,6 +120,17 @@ public sealed class AuthTests(MariaDbFixture database)
         var rightPassword = await client.LoginAsync("alice", Password);
 
         Assert.Equal(HttpStatusCode.Unauthorized, rightPassword.StatusCode);
+    }
+
+    [Fact]
+    public async Task Development_OverPlainHttp_CanRegister()
+    {
+        await using var api = await LecternApiFactory.StartAsync(database);
+        using var client = api.CreatePlainHttpApiClient();
+
+        var response = await client.RegisterAsync("alice", Password);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     [Fact]

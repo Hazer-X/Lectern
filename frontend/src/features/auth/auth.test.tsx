@@ -1,0 +1,136 @@
+import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { describe, expect, test } from 'vitest'
+import { fakeApi, json } from '../../test/fakeApi'
+import { renderApp } from '../../test/renderApp'
+import { safeReturnTo } from './api'
+
+const alice = { id: '1', userName: 'alice', isAdmin: true }
+
+function fillAndSubmit(userName: string, password: string, submit: string) {
+  fireEvent.change(screen.getByLabelText('Username'), { target: { value: userName } })
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: password } })
+  fireEvent.click(screen.getByRole('button', { name: submit }))
+}
+
+describe('signing in', () => {
+  test('a signed-out visitor is sent to sign in, then back to where they were going', async () => {
+    const { calls } = fakeApi({ 'POST /api/auth/login': () => json(200, alice) })
+    const { router } = renderApp('/')
+
+    await screen.findByRole('heading', { name: 'Sign in' })
+    expect(router.state.location.search).toBe('?returnTo=%2F')
+
+    fillAndSubmit('alice', 'correct horse battery', 'Sign in')
+
+    expect(await screen.findByRole('heading', { name: 'Your library' })).toBeInTheDocument()
+    expect(screen.getByText('alice')).toBeInTheDocument()
+    const login = calls.find((c) => c.path === '/api/auth/login')
+    expect(login?.headers['X-XSRF-TOKEN']).toBe('test-antiforgery-token')
+    expect(login?.body).toEqual({
+      userName: 'alice',
+      password: 'correct horse battery',
+      rememberMe: false,
+    })
+  })
+
+  test('a wrong password shows the server message in an alert', async () => {
+    fakeApi({ 'POST /api/auth/login': () => json(401, { title: 'Invalid username or password.' }) })
+    renderApp('/login')
+
+    fillAndSubmit('alice', 'wrong password', 'Sign in')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Invalid username or password.')
+  })
+
+  test('too many attempts get a friendly message', async () => {
+    fakeApi({ 'POST /api/auth/login': () => json(429) })
+    renderApp('/login')
+
+    fillAndSubmit('alice', 'whatever', 'Sign in')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Too many attempts')
+  })
+
+  test('the create-account link appears only while registration is open', async () => {
+    fakeApi({ 'GET /api/auth/options': () => json(200, { registrationOpen: true }) })
+    renderApp('/login')
+
+    expect(await screen.findByRole('link', { name: 'Create one' })).toHaveAttribute(
+      'href',
+      '/register',
+    )
+  })
+
+  test('signing out returns to the sign-in page', async () => {
+    let signedIn = true
+    fakeApi({
+      'GET /api/auth/me': () => (signedIn ? json(200, alice) : json(401)),
+      'POST /api/auth/logout': () => {
+        signedIn = false
+        return new Response(null, { status: 204 })
+      },
+    })
+    const { router } = renderApp('/')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/login')
+  })
+})
+
+describe('registering', () => {
+  test('the first user registers and lands in their library', async () => {
+    const { calls } = fakeApi({
+      'GET /api/auth/options': () => json(200, { registrationOpen: true }),
+      'POST /api/auth/register': () => json(200, alice),
+    })
+    renderApp('/register')
+    await screen.findByRole('heading', { name: 'Create account' })
+
+    fillAndSubmit('alice', 'correct horse battery', 'Create account')
+
+    expect(await screen.findByRole('heading', { name: 'Your library' })).toBeInTheDocument()
+    expect(calls.some((c) => c.method === 'POST' && c.path === '/api/auth/register')).toBe(true)
+  })
+
+  test('says so when registration is closed', async () => {
+    fakeApi()
+    renderApp('/register')
+
+    await waitFor(() =>
+      expect(screen.getByText(/Registration is closed on this server/)).toBeInTheDocument(),
+    )
+  })
+
+  test('shows the password rules from the server', async () => {
+    fakeApi({
+      'GET /api/auth/options': () => json(200, { registrationOpen: true }),
+      'POST /api/auth/register': () =>
+        json(400, {
+          title: 'One or more validation errors occurred.',
+          errors: { PasswordTooShort: ['Passwords must be at least 10 characters.'] },
+        }),
+    })
+    renderApp('/register')
+    await screen.findByRole('heading', { name: 'Create account' })
+
+    fillAndSubmit('alice', 'short', 'Create account')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Passwords must be at least 10 characters.',
+    )
+  })
+})
+
+describe('safeReturnTo', () => {
+  test.each([
+    ['/articles/5?x=1', '/articles/5?x=1'],
+    [null, '/'],
+    ['https://evil.example', '/'],
+    ['//evil.example', '/'],
+    ['/\\evil.example', '/'],
+  ])('%s → %s', (input, expected) => {
+    expect(safeReturnTo(input)).toBe(expected)
+  })
+})

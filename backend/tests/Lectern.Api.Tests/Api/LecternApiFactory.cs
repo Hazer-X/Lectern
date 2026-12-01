@@ -41,8 +41,13 @@ public sealed class LecternApiFactory : WebApplicationFactory<Program>
         new(await database.CreateMigratedDatabaseAsync(), settings ?? []);
 
     /// <summary>A client with its own cookie jar. HTTPS, because the auth and anti-forgery cookies are Secure-only.</summary>
-    public ApiClient CreateApiClient() =>
-        new(CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false }));
+    public ApiClient CreateApiClient() => CreateApiClient(new Uri("https://localhost"));
+
+    /// <summary>Plain HTTP, like local development behind the Vite proxy. (The factory runs as Development.)</summary>
+    public ApiClient CreatePlainHttpApiClient() => CreateApiClient(new Uri("http://localhost"));
+
+    private ApiClient CreateApiClient(Uri baseAddress) =>
+        new(CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = baseAddress, AllowAutoRedirect = false }));
 
     /// <summary>Registers <paramref name="userName"/> with <see cref="TestPassword"/>; the returned client is signed in.</summary>
     public async Task<ApiClient> CreateSignedInClientAsync(string userName)

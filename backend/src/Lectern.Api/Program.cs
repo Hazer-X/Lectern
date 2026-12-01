@@ -9,7 +9,7 @@ builder.Services.AddHealthChecks();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, HttpContextCurrentUser>();
 builder.Services.AddLecternDatabase();
-builder.Services.AddLecternAuth(builder.Configuration);
+builder.Services.AddLecternAuth(builder.Configuration, builder.Environment);
 
 var app = builder.Build();
 

@@ -13,6 +13,9 @@ public static class AuthEndpoints
     public sealed record UserResponse(Guid Id, string UserName, bool IsAdmin);
     public sealed record AntiforgeryTokenResponse(string Token);
 
+    /// <summary>What the sign-in page should offer. Registration is open for the first user, or when enabled.</summary>
+    public sealed record AuthOptionsResponse(bool RegistrationOpen);
+
     // One registration at a time, so two simultaneous first sign-ups can't both become admin
     // (Lectern runs as a single Api instance).
     private static readonly SemaphoreSlim RegistrationLock = new(1, 1);
@@ -24,6 +27,7 @@ public static class AuthEndpoints
     {
         var group = app.MapGroup("/api/auth");
         group.MapGet("/antiforgery", GetAntiforgeryToken).AllowAnonymous();
+        group.MapGet("/options", GetOptionsAsync).AllowAnonymous();
         group.MapPost("/register", RegisterAsync).AllowAnonymous().RequireRateLimiting(AuthSetup.AuthRateLimitPolicy);
         group.MapPost("/login", LoginAsync).AllowAnonymous().RequireRateLimiting(AuthSetup.AuthRateLimitPolicy);
         group.MapPost("/logout", LogoutAsync);
@@ -33,6 +37,10 @@ public static class AuthEndpoints
     /// <summary>The token is tied to the signed-in user, so the client fetches a new one after login and logout.</summary>
     private static AntiforgeryTokenResponse GetAntiforgeryToken(HttpContext context, IAntiforgery antiforgery) =>
         new(antiforgery.GetAndStoreTokens(context).RequestToken!);
+
+    private static async Task<AuthOptionsResponse> GetOptionsAsync(
+        UserManager<AppUser> users, IOptions<AuthOptions> options, CancellationToken cancellationToken) =>
+        new(RegistrationOpen: options.Value.RegistrationEnabled || !await users.Users.AnyAsync(cancellationToken));
 
     private static async Task<IResult> RegisterAsync(
         RegisterRequest request,

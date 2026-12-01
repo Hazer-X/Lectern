@@ -1,0 +1,77 @@
+/** An error response from the Api (ASP.NET Core ProblemDetails). */
+export class ApiError extends Error {
+  readonly status: number
+  readonly title: string
+  /** Validation messages by field, when the Api returned a validation problem. */
+  readonly errors: Record<string, string[]>
+
+  constructor(status: number, title: string, errors: Record<string, string[]> = {}) {
+    super(title)
+    this.name = 'ApiError'
+    this.status = status
+    this.title = title
+    this.errors = errors
+  }
+}
+
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+
+export const antiforgeryHeader = 'X-XSRF-TOKEN'
+
+// The anti-forgery token is tied to the signed-in user, so auth changes must call resetAntiforgeryToken().
+let antiforgeryToken: Promise<string> | null = null
+
+export function resetAntiforgeryToken(): void {
+  antiforgeryToken = null
+}
+
+function getAntiforgeryToken(): Promise<string> {
+  antiforgeryToken ??= api<{ token: string }>('/api/auth/antiforgery').then(
+    (response) => response.token,
+    (error: unknown) => {
+      antiforgeryToken = null
+      throw error
+    },
+  )
+  return antiforgeryToken
+}
+
+/**
+ * Calls the Api on the same origin (cookies included). State-changing calls carry the anti-forgery header.
+ * Throws ApiError for non-2xx responses.
+ */
+export async function api<T>(
+  path: string,
+  options: { method?: Method; body?: unknown } = {},
+): Promise<T> {
+  const method = options.method ?? 'GET'
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  if (options.body !== undefined) headers['Content-Type'] = 'application/json'
+  if (method !== 'GET') headers[antiforgeryHeader] = await getAntiforgeryToken()
+
+  const response = await fetch(path, {
+    method,
+    headers,
+    credentials: 'same-origin',
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+  })
+  if (!response.ok) throw await toApiError(response)
+  return response.status === 204 ? (undefined as T) : ((await response.json()) as T)
+}
+
+async function toApiError(response: Response): Promise<ApiError> {
+  const problem = (await response.json().catch(() => ({}))) as {
+    title?: string
+    errors?: Record<string, string[]>
+  }
+  return new ApiError(response.status, problem.title ?? response.statusText, problem.errors)
+}
+
+/** A sentence to show the user for any error thrown by api(). */
+export function errorMessage(error: unknown): string {
+  if (!(error instanceof ApiError))
+    return 'Could not reach the server. Check your connection and try again.'
+  if (error.status === 429) return 'Too many attempts. Wait a minute and try again.'
+  const details = Object.values(error.errors).flat()
+  return details.length > 0 ? details.join(' ') : error.title
+}
