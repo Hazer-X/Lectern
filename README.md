@@ -1,0 +1,24 @@
+# Lectern
+
+**A self-hosted read-later app.** Save articles from anywhere and read them later in a clean, distraction-free reader, on any device and even offline.
+
+> 🚧 Early development. Not ready for use yet.
+
+## Planned features
+
+- Save any article with a click, a bookmarklet, or **Share → Lectern** on your phone
+- Clean reader view: adjustable fonts, light/dark/sepia themes, reading progress
+- Tags, favorites, archive and full-text search
+- Highlights and notes
+- Import from Pocket, Instapaper and Omnivore; export to JSON, Markdown or CSV
+- Installable app (PWA) for Android, iPhone and desktop, with offline reading
+- Multi-user, with optional single sign-on (OIDC: Authentik, Keycloak, Google…)
+- Runs anywhere with `docker compose up`
+
+## Tech
+
+React · TypeScript · TanStack Query · Tailwind · ASP.NET Core · EF Core · MariaDB · gRPC · AngleSharp
+
+## License
+
+[GNU AGPL-3.0](LICENSE). If you run a modified version as a service for others, you must share your changes.
