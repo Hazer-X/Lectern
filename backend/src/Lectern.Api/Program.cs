@@ -1,7 +1,13 @@
+using Lectern.Api.Data;
+using Lectern.Api.Features.Auth;
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUser, HttpContextCurrentUser>();
+builder.Services.AddLecternDatabase();
 
 var app = builder.Build();
 
@@ -9,7 +15,7 @@ var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
-// Liveness: the process is up. /readyz (database + Fetcher) arrives with M2/M4.
+// Liveness: the process is up. /readyz (database + Fetcher) arrives with M4.
 app.MapHealthChecks("/healthz");
 
 app.Run();

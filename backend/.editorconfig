@@ -1,0 +1,6 @@
+# Backend analyzer settings (inherits the repository .editorconfig).
+
+[*.cs]
+# Guards public library APIs used from other .NET languages (e.g. "Imports" is a VB keyword).
+# Lectern ships applications, not libraries.
+dotnet_diagnostic.CA1716.severity = none

@@ -24,14 +24,17 @@ React · TypeScript · TanStack Query · Tailwind · ASP.NET Core · EF Core · 
 Requirements: [.NET 10 SDK](https://dotnet.microsoft.com/download), [Node.js 24+](https://nodejs.org) and Docker.
 
 ```sh
-# Database (needed from the database milestone on)
+# Database
 cp .env.example .env            # then set real passwords in .env
 docker compose -f docker-compose.dev.yml up -d
 
 # Backend: API on http://localhost:5080
 cd backend
+dotnet tool restore             # installs the pinned dotnet-ef locally
+dotnet user-secrets set ConnectionStrings:Lectern "Server=127.0.0.1;Port=3306;Database=lectern;User=lectern;Password=<MARIADB_PASSWORD from .env>" --project src/Lectern.Api
+dotnet ef database update --project src/Lectern.Api
 dotnet run --project src/Lectern.Api
-dotnet test --solution Lectern.slnx
+dotnet test --solution Lectern.slnx   # needs Docker: tests start their own MariaDB
 
 # Frontend: http://localhost:5173 (proxies /api to the backend)
 cd frontend
