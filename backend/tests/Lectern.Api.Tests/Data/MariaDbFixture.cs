@@ -2,6 +2,7 @@ using Lectern.Api.Data;
 using Lectern.Api.Features.Auth;
 using Lectern.Api.Tests.Data;
 using Microsoft.EntityFrameworkCore;
+using MySqlConnector;
 using Testcontainers.MariaDb;
 
 [assembly: AssemblyFixture(typeof(MariaDbFixture))]
@@ -9,12 +10,13 @@ using Testcontainers.MariaDb;
 namespace Lectern.Api.Tests.Data;
 
 /// <summary>
-/// One real MariaDB (in Docker) for the whole test run, migrated once. Tests stay independent by creating fresh users
-/// instead of cleaning tables.
+/// One real MariaDB (in Docker) for the whole test run. Data tests share its migrated default database and stay
+/// independent by creating fresh users; API tests that need an empty database get their own.
 /// </summary>
 public sealed class MariaDbFixture : IAsyncLifetime
 {
-    private readonly MariaDbContainer _container = new MariaDbBuilder("mariadb:11.8").Build();
+    // Root, so tests can create a database each.
+    private readonly MariaDbContainer _container = new MariaDbBuilder("mariadb:11.8").WithUsername("root").Build();
 
     public async ValueTask InitializeAsync()
     {
@@ -25,11 +27,25 @@ public sealed class MariaDbFixture : IAsyncLifetime
 
     public ValueTask DisposeAsync() => _container.DisposeAsync();
 
-    /// <summary>A context that acts as <paramref name="userId"/>; null acts as nobody.</summary>
-    public LecternDbContext CreateContext(Guid? userId)
+    /// <summary>A context on the shared database that acts as <paramref name="userId"/>; null acts as nobody.</summary>
+    public LecternDbContext CreateContext(Guid? userId) => CreateContext(_container.GetConnectionString(), userId);
+
+    /// <summary>Creates a new, empty, migrated database and returns its connection string.</summary>
+    public async Task<string> CreateMigratedDatabaseAsync()
+    {
+        var connectionString = new MySqlConnectionStringBuilder(_container.GetConnectionString())
+        {
+            Database = $"t{Guid.NewGuid():N}",
+        }.ConnectionString;
+        await using var db = CreateContext(connectionString, userId: null);
+        await db.Database.MigrateAsync(TestContext.Current.CancellationToken);
+        return connectionString;
+    }
+
+    public static LecternDbContext CreateContext(string connectionString, Guid? userId)
     {
         var options = new DbContextOptionsBuilder<LecternDbContext>();
-        DatabaseSetup.UseMariaDb(options, _container.GetConnectionString());
+        DatabaseSetup.UseMariaDb(options, connectionString);
         return new LecternDbContext(options.Options, new FixedCurrentUser(userId));
     }
 }

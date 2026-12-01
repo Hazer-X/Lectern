@@ -17,13 +17,14 @@ public sealed class HealthzTests(WebApplicationFactory<Program> factory) : IClas
     }
 
     [Fact]
-    public async Task UnknownRoute_ReturnsProblemDetails()
+    public async Task UnknownRoute_WhenSignedOut_Returns401ProblemDetails()
     {
         using var client = factory.CreateClient();
 
         using var response = await client.GetAsync("/no-such-route", TestContext.Current.CancellationToken);
 
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        // The secure-by-default fallback policy also covers unmatched routes, so signed-out callers can't map the API.
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
     }
 }

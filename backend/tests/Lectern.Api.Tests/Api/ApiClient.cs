@@ -1,0 +1,54 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using Lectern.Api.Features.Auth;
+
+namespace Lectern.Api.Tests.Api;
+
+/// <summary>Talks to the Api like the SPA does: cookies, plus a fresh anti-forgery token on every state-changing call.</summary>
+public sealed class ApiClient(HttpClient http) : IDisposable
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    public Task<HttpResponseMessage> GetAsync(string path, string? bearerToken = null) =>
+        SendAsync(new HttpRequestMessage(HttpMethod.Get, path), bearerToken);
+
+    public async Task<HttpResponseMessage> PostAsync(string path, object? body = null) =>
+        await SendAsync(await WithAntiforgeryAsync(new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(body) }));
+
+    public Task<HttpResponseMessage> PostWithoutAntiforgeryAsync(string path, object? body = null) =>
+        SendAsync(new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(body) });
+
+    public async Task<HttpResponseMessage> DeleteAsync(string path) =>
+        await SendAsync(await WithAntiforgeryAsync(new HttpRequestMessage(HttpMethod.Delete, path)));
+
+    public Task<HttpResponseMessage> RegisterAsync(string userName, string password) =>
+        PostAsync("/api/auth/register", new AuthEndpoints.RegisterRequest(userName, password));
+
+    public Task<HttpResponseMessage> LoginAsync(string userName, string password) =>
+        PostAsync("/api/auth/login", new AuthEndpoints.LoginRequest(userName, password, RememberMe: false));
+
+    public static async Task<T> ReadAsync<T>(HttpResponseMessage response)
+    {
+        Assert.True(response.IsSuccessStatusCode, $"{(int)response.StatusCode}: {await response.Content.ReadAsStringAsync(Ct)}");
+        return (await response.Content.ReadFromJsonAsync<T>(Ct))!;
+    }
+
+    public void Dispose() => http.Dispose();
+
+    private async Task<HttpRequestMessage> WithAntiforgeryAsync(HttpRequestMessage request)
+    {
+        var token = await ReadAsync<AuthEndpoints.AntiforgeryTokenResponse>(await GetAsync("/api/auth/antiforgery"));
+        request.Headers.Add(AntiforgeryValidationMiddleware.HeaderName, token.Token);
+        return request;
+    }
+
+    private Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, string? bearerToken = null)
+    {
+        if (bearerToken is not null)
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearerToken);
+        }
+
+        return http.SendAsync(request, Ct);
+    }
+}

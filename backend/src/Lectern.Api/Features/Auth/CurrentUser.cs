@@ -8,6 +8,13 @@ public interface ICurrentUser
     Guid? UserId { get; }
 }
 
+public static class CurrentUserExtensions
+{
+    /// <summary>The user id on endpoints that require sign-in; throws if called without one (a programming error).</summary>
+    public static Guid RequireUserId(this ICurrentUser currentUser) =>
+        currentUser.UserId ?? throw new InvalidOperationException("This operation requires a signed-in user.");
+}
+
 /// <summary>The signed-in user of the current HTTP request.</summary>
 public sealed class HttpContextCurrentUser(IHttpContextAccessor httpContextAccessor) : ICurrentUser
 {
