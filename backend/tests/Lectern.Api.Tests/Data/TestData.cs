@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using System.Text;
 using Lectern.Api.Features.Articles;
 using Lectern.Api.Features.Auth;
 using Lectern.Api.Features.Highlights;
@@ -23,13 +22,18 @@ internal static class TestData
         return id;
     }
 
-    public static Article NewArticle(Guid userId, string url) => new()
+    /// <summary>An unsaved article for <paramref name="url"/>, normalized and hashed exactly like a real save.</summary>
+    public static Article NewArticle(Guid userId, string url)
     {
-        UserId = userId,
-        Url = url,
-        UrlHash = SHA256.HashData(Encoding.UTF8.GetBytes(url)),
-        SavedAt = DateTimeOffset.UtcNow,
-    };
+        var normalized = UrlNormalizer.Normalize(url) ?? throw new ArgumentException($"Not a usable link: {url}", nameof(url));
+        return new Article
+        {
+            UserId = userId,
+            Url = normalized.AbsoluteUri,
+            UrlHash = UrlNormalizer.Hash(normalized),
+            SavedAt = DateTimeOffset.UtcNow,
+        };
+    }
 
     /// <summary>Saves exactly one row of every user-owned entity type for <paramref name="userId"/>.</summary>
     public static async Task SeedOneOfEachAsync(MariaDbFixture database, Guid userId)

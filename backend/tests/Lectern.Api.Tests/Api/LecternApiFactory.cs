@@ -1,7 +1,6 @@
 using System.Security.Claims;
 using Lectern.Api.Data;
 using Lectern.Api.Features.Auth;
-using Lectern.Api.Features.Tokens;
 using Lectern.Api.Tests.Data;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
@@ -17,9 +16,6 @@ namespace Lectern.Api.Tests.Api;
 public sealed class LecternApiFactory : WebApplicationFactory<Program>
 {
     public const string TestPassword = "correct horse battery";
-
-    /// <summary>Test-only path that reports whether a request authenticates with the API-token scheme.</summary>
-    public const string TokenProbePath = "/__test/token-probe";
 
     /// <summary>
     /// Test-only path that does what the OIDC handler does after a successful provider round-trip: puts the
@@ -90,13 +86,6 @@ public sealed class LecternApiFactory : WebApplicationFactory<Program>
     {
         public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
         {
-            app.Map(TokenProbePath, probe => probe.Run(async context =>
-            {
-                var result = await context.AuthenticateAsync(ApiTokenAuthenticationHandler.SchemeName);
-                context.Response.StatusCode = result.Succeeded ? StatusCodes.Status200OK : StatusCodes.Status401Unauthorized;
-                await context.Response.WriteAsync(result.Principal?.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty);
-            }));
-
             // Not app.Map: Map changes PathBase, which would scope the cookie to the probe's path.
             app.Use(async (context, nextMiddleware) =>
             {

@@ -5,6 +5,7 @@ using Lectern.Api.Features.Tokens;
 using Lectern.Api.Tests.Api;
 using Lectern.Api.Tests.Data;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -32,32 +33,35 @@ public sealed class TokenTests(MariaDbFixture database)
     }
 
     [Fact]
-    public async Task ValidToken_Authenticates_AsItsOwner()
+    public async Task ValidToken_SavesForItsOwner_WithoutAnAntiforgeryToken()
     {
         await using var api = await LecternApiFactory.StartAsync(database);
         using var alice = await api.CreateSignedInClientAsync("alice");
         var me = await ApiClient.ReadAsync<AuthEndpoints.UserResponse>(await alice.GetAsync("/api/auth/me"));
         var created = await CreateTokenAsync(alice, "phone");
-        using var anonymous = api.CreateApiClient();
+        using var script = api.CreateApiClient();
 
-        var probe = await anonymous.GetAsync(LecternApiFactory.TokenProbePath, bearerToken: created.Token);
+        var saved = await script.PostWithoutAntiforgeryAsync("/api/articles", new { url = "https://example.com/post" }, created.Token);
 
-        Assert.Equal(HttpStatusCode.OK, probe.StatusCode);
-        Assert.Equal(me.Id.ToString(), await probe.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(HttpStatusCode.Accepted, saved.StatusCode);
+        await using var db = MariaDbFixture.CreateContext(api.ConnectionString, me.Id);
+        Assert.Equal("https://example.com/post", (await db.Articles.SingleAsync(Ct)).Url);
+        Assert.NotNull((await db.ApiTokens.SingleAsync(Ct)).LastUsedAt);
     }
 
     [Fact]
-    public async Task RevokedOrUnknownToken_DoesNotAuthenticate()
+    public async Task RevokedOrUnknownToken_CannotSave()
     {
         await using var api = await LecternApiFactory.StartAsync(database);
         using var alice = await api.CreateSignedInClientAsync("alice");
         var created = await CreateTokenAsync(alice, "old");
-        using var anonymous = api.CreateApiClient();
+        using var script = api.CreateApiClient();
 
         Assert.Equal(HttpStatusCode.NoContent, (await alice.DeleteAsync($"/api/tokens/{created.Id}")).StatusCode);
 
-        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(LecternApiFactory.TokenProbePath, created.Token)).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(LecternApiFactory.TokenProbePath, "lec_made-up")).StatusCode);
+        var body = new { url = "https://example.com/post" };
+        Assert.Equal(HttpStatusCode.Unauthorized, (await script.PostWithoutAntiforgeryAsync("/api/articles", body, created.Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await script.PostWithoutAntiforgeryAsync("/api/articles", body, "lec_made-up")).StatusCode);
     }
 
     [Fact]
@@ -73,16 +77,17 @@ public sealed class TokenTests(MariaDbFixture database)
     }
 
     [Fact]
-    public async Task NoEndpoint_AcceptsApiTokens_UntilTheSaveEndpointExists()
+    public async Task OnlyTheSaveEndpoint_AcceptsApiTokens()
     {
         await using var api = await LecternApiFactory.StartAsync(database);
 
         var acceptingTokens = api.Services.GetRequiredService<EndpointDataSource>().Endpoints
+            .OfType<RouteEndpoint>()
             .Where(e => e.Metadata.GetOrderedMetadata<IAuthorizeData>().Any(a =>
                 a.Policy == AuthSetup.SaveApiPolicy || (a.AuthenticationSchemes?.Contains(ApiTokenAuthenticationHandler.SchemeName, StringComparison.Ordinal) ?? false)))
-            .Select(e => e.DisplayName);
+            .Select(e => $"{string.Join(',', e.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? [])} {e.RoutePattern.RawText}");
 
-        Assert.Empty(acceptingTokens);
+        Assert.Equal(["POST /api/articles/"], acceptingTokens);
     }
 
     [Fact]

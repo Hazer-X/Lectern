@@ -1,5 +1,7 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Lectern.Api.Features.Auth;
 
 namespace Lectern.Api.Tests.Api;
@@ -7,6 +9,9 @@ namespace Lectern.Api.Tests.Api;
 /// <summary>Talks to the Api like the SPA does: cookies, plus a fresh anti-forgery token on every state-changing call.</summary>
 public sealed class ApiClient(HttpClient http) : IDisposable
 {
+    /// <summary>The Api's JSON: web defaults, enums as strings.</summary>
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     public Task<HttpResponseMessage> GetAsync(string path, string? bearerToken = null) =>
@@ -15,8 +20,9 @@ public sealed class ApiClient(HttpClient http) : IDisposable
     public async Task<HttpResponseMessage> PostAsync(string path, object? body = null) =>
         await SendAsync(await WithAntiforgeryAsync(new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(body) }));
 
-    public Task<HttpResponseMessage> PostWithoutAntiforgeryAsync(string path, object? body = null) =>
-        SendAsync(new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(body) });
+    /// <summary>Like a script or another site would: no anti-forgery header, optionally an API token.</summary>
+    public Task<HttpResponseMessage> PostWithoutAntiforgeryAsync(string path, object? body = null, string? bearerToken = null) =>
+        SendAsync(new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(body) }, bearerToken);
 
     public async Task<HttpResponseMessage> DeleteAsync(string path) =>
         await SendAsync(await WithAntiforgeryAsync(new HttpRequestMessage(HttpMethod.Delete, path)));
@@ -30,7 +36,7 @@ public sealed class ApiClient(HttpClient http) : IDisposable
     public static async Task<T> ReadAsync<T>(HttpResponseMessage response)
     {
         Assert.True(response.IsSuccessStatusCode, $"{(int)response.StatusCode}: {await response.Content.ReadAsStringAsync(Ct)}");
-        return (await response.Content.ReadFromJsonAsync<T>(Ct))!;
+        return (await response.Content.ReadFromJsonAsync<T>(Json, Ct))!;
     }
 
     public void Dispose() => http.Dispose();

@@ -27,8 +27,11 @@ public sealed class MariaDbFixture : IAsyncLifetime
 
     public ValueTask DisposeAsync() => _container.DisposeAsync();
 
+    /// <summary>The shared, migrated database.</summary>
+    public string ConnectionString => _container.GetConnectionString();
+
     /// <summary>A context on the shared database that acts as <paramref name="userId"/>; null acts as nobody.</summary>
-    public LecternDbContext CreateContext(Guid? userId) => CreateContext(_container.GetConnectionString(), userId);
+    public LecternDbContext CreateContext(Guid? userId) => CreateContext(ConnectionString, userId);
 
     /// <summary>Creates a new, empty, migrated database and returns its connection string.</summary>
     public async Task<string> CreateMigratedDatabaseAsync()
