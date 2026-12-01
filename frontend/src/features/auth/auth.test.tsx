@@ -6,6 +6,27 @@ import { safeReturnTo } from './api'
 
 const alice = { id: '1', userName: 'alice', isAdmin: true }
 
+/**
+ * Remembers sign-in state like the real Api: /me answers alice after a successful login or register and 401 after
+ * logout. A fake whose /me ignored sign-in would bounce the app back to /login on its background refetch of /me.
+ */
+function authServer({ signedIn = false } = {}) {
+  let isSignedIn = signedIn
+  const signIn = () => {
+    isSignedIn = true
+    return json(200, alice)
+  }
+  return {
+    'GET /api/auth/me': () => (isSignedIn ? json(200, alice) : json(401)),
+    'POST /api/auth/login': signIn,
+    'POST /api/auth/register': signIn,
+    'POST /api/auth/logout': () => {
+      isSignedIn = false
+      return new Response(null, { status: 204 })
+    },
+  }
+}
+
 function fillAndSubmit(userName: string, password: string, submit: string) {
   fireEvent.change(screen.getByLabelText('Username'), { target: { value: userName } })
   fireEvent.change(screen.getByLabelText('Password'), { target: { value: password } })
@@ -14,7 +35,7 @@ function fillAndSubmit(userName: string, password: string, submit: string) {
 
 describe('signing in', () => {
   test('a signed-out visitor is sent to sign in, then back to where they were going', async () => {
-    const { calls } = fakeApi({ 'POST /api/auth/login': () => json(200, alice) })
+    const { calls } = fakeApi(authServer())
     const { router } = renderApp('/')
 
     await screen.findByRole('heading', { name: 'Sign in' })
@@ -62,14 +83,7 @@ describe('signing in', () => {
   })
 
   test('signing out returns to the sign-in page', async () => {
-    let signedIn = true
-    fakeApi({
-      'GET /api/auth/me': () => (signedIn ? json(200, alice) : json(401)),
-      'POST /api/auth/logout': () => {
-        signedIn = false
-        return new Response(null, { status: 204 })
-      },
-    })
+    fakeApi(authServer({ signedIn: true }))
     const { router } = renderApp('/')
 
     fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
@@ -112,8 +126,8 @@ describe('single sign-on', () => {
 describe('registering', () => {
   test('the first user registers and lands in their library', async () => {
     const { calls } = fakeApi({
-      'GET /api/auth/options': () => json(200, { registrationOpen: true }),
-      'POST /api/auth/register': () => json(200, alice),
+      ...authServer(),
+      'GET /api/auth/options': () => json(200, { registrationOpen: true, oidc: null }),
     })
     renderApp('/register')
     await screen.findByRole('heading', { name: 'Create account' })
