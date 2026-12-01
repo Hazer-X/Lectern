@@ -1,5 +1,3 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Shared contracts. fetcher.proto (the Api <-> Fetcher gRPC contract) is added in M4. -->
-
 </Project>

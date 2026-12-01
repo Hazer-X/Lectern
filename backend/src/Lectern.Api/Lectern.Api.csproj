@@ -1,7 +1,6 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
-    <!-- Dev-only secrets (e.g. ConnectionStrings:Lectern) live in the user profile, never in the repo. -->
     <UserSecretsId>cd7221c7-a167-4166-8cab-703f426cb488</UserSecretsId>
   </PropertyGroup>
 

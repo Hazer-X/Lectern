@@ -70,10 +70,7 @@ public sealed class LecternApiFactory : WebApplicationFactory<Program>
         builder.ConfigureServices(services => services.AddSingleton<IStartupFilter, TokenProbeStartupFilter>());
     }
 
-    /// <summary>
-    /// No endpoint accepts API tokens until the save endpoint arrives (M5), so tests reach the token handler through
-    /// this probe, in front of the app's own pipeline.
-    /// </summary>
+    /// <summary>Reaches the API-token handler directly, in front of the app's own pipeline.</summary>
     private sealed class TokenProbeStartupFilter : IStartupFilter
     {
         public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>

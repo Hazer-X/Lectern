@@ -8,7 +8,6 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 
-  <!-- Code quality: every warning fails the build, with the recommended .NET analyzer set. -->
   <PropertyGroup>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
@@ -16,7 +15,6 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
   </PropertyGroup>
 
-  <!-- Reproducible builds that never embed local machine paths: source paths become /_/. -->
   <PropertyGroup>
     <Deterministic>true</Deterministic>
     <PathMap>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)'))=/_/</PathMap>

@@ -82,7 +82,6 @@ public sealed class TokenTests(MariaDbFixture database)
                 a.Policy == AuthSetup.SaveApiPolicy || (a.AuthenticationSchemes?.Contains(ApiTokenAuthenticationHandler.SchemeName, StringComparison.Ordinal) ?? false)))
             .Select(e => e.DisplayName);
 
-        // M5 adds the save endpoint here, and it must stay the only one.
         Assert.Empty(acceptingTokens);
     }
 
