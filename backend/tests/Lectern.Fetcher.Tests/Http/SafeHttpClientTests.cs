@@ -1,26 +1,12 @@
 using System.Net;
-using System.Net.Sockets;
 using System.Text;
 using Lectern.Fetcher.Http;
 
 namespace Lectern.Fetcher.Tests.Http;
 
-/// <summary>
-/// Fake DNS decides where each host "lives"; the test connector then sends every connection that passed the IP
-/// policy to <see cref="TestSite"/> and records the address it was asked to connect to.
-/// </summary>
 public sealed class SafeHttpClientTests(TestSite site) : IClassFixture<TestSite>, IDisposable
 {
-    private static readonly Dictionary<string, string[]> Dns = new()
-    {
-        ["public.test"] = ["93.184.216.34"],
-        ["other-public.test"] = ["93.184.216.35"],
-        ["private.test"] = ["10.0.0.5"],
-        ["metadata.test"] = ["169.254.169.254"],
-        ["mixed.test"] = ["93.184.216.34", "127.0.0.1"],
-    };
-
-    private readonly List<IPEndPoint> _connections = [];
+    private readonly TestNetwork _network = new(site);
     private SafeHttpClient? _client;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -35,7 +21,7 @@ public sealed class SafeHttpClientTests(TestSite site) : IClassFixture<TestSite>
         var page = Assert.IsType<FetchResult.Page>(await FetchAsync($"http://public.test{path}"));
 
         Assert.Contains(TestSite.ArticleMarker, Encoding.UTF8.GetString(page.Body.Span), StringComparison.Ordinal);
-        Assert.Equal(IPAddress.Parse("93.184.216.34"), Assert.Single(_connections).Address);
+        Assert.Equal(IPAddress.Parse("93.184.216.34"), Assert.Single(_network.Connections).Address);
     }
 
     [Theory]
@@ -50,7 +36,7 @@ public sealed class SafeHttpClientTests(TestSite site) : IClassFixture<TestSite>
     public async Task InternalAddresses_AreBlocked_BeforeAnyConnection(string url)
     {
         AssertFailure(FetchErrorCode.Blocked, await FetchAsync(url));
-        Assert.Empty(_connections);
+        Assert.Empty(_network.Connections);
     }
 
     [Fact]
@@ -59,7 +45,7 @@ public sealed class SafeHttpClientTests(TestSite site) : IClassFixture<TestSite>
         var result = await FetchAsync("http://public.test/redirect?to=http://private.test/article");
 
         AssertFailure(FetchErrorCode.Blocked, result);
-        Assert.All(_connections, endpoint => Assert.Equal(IPAddress.Parse("93.184.216.34"), endpoint.Address));
+        Assert.All(_network.Connections, endpoint => Assert.Equal(IPAddress.Parse("93.184.216.34"), endpoint.Address));
     }
 
     [Fact]
@@ -76,7 +62,7 @@ public sealed class SafeHttpClientTests(TestSite site) : IClassFixture<TestSite>
     public async Task NonHttpSchemes_AreBlocked(string url)
     {
         AssertFailure(FetchErrorCode.Blocked, await FetchAsync(url));
-        Assert.Empty(_connections);
+        Assert.Empty(_network.Connections);
     }
 
     [Fact]
@@ -147,30 +133,16 @@ public sealed class SafeHttpClientTests(TestSite site) : IClassFixture<TestSite>
         var result = await FetchAsync("http://private.test/article", new FetcherOptions { AllowPrivateNetworks = true });
 
         Assert.IsType<FetchResult.Page>(result);
-        Assert.Equal(IPAddress.Parse("10.0.0.5"), Assert.Single(_connections).Address);
+        Assert.Equal(IPAddress.Parse("10.0.0.5"), Assert.Single(_network.Connections).Address);
     }
 
     private Task<FetchResult> FetchAsync(string url, FetcherOptions? options = null)
     {
         _client?.Dispose();
-        _client = new SafeHttpClient(options ?? new FetcherOptions(), new FakeDns(), ConnectToTestSite);
+        _client = new SafeHttpClient(options ?? new FetcherOptions(), _network.Dns, _network.ConnectAsync);
         return _client.GetHtmlAsync(new Uri(url), Ct);
-    }
-
-    private ValueTask<Stream> ConnectToTestSite(IPEndPoint endpoint, CancellationToken cancellationToken)
-    {
-        _connections.Add(endpoint);
-        return SafeConnector.ConnectSocket(new IPEndPoint(IPAddress.Loopback, site.Port), cancellationToken);
     }
 
     private static void AssertFailure(FetchErrorCode expected, FetchResult result) =>
         Assert.Equal(expected, Assert.IsType<FetchResult.Failure>(result).Code);
-
-    private sealed class FakeDns : IDnsResolver
-    {
-        public Task<IPAddress[]> ResolveAsync(string host, CancellationToken cancellationToken) =>
-            Dns.TryGetValue(host, out var addresses)
-                ? Task.FromResult(addresses.Select(IPAddress.Parse).ToArray())
-                : Task.FromException<IPAddress[]>(new SocketException((int)SocketError.HostNotFound));
-    }
 }

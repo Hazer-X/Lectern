@@ -2,6 +2,8 @@
 
   <ItemGroup>
     <PackageReference Include="AngleSharp" />
+    <PackageReference Include="Grpc.AspNetCore" />
+    <PackageReference Include="Grpc.HealthCheck" />
     <PackageReference Include="HtmlSanitizer" />
     <PackageReference Include="SmartReader" />
   </ItemGroup>

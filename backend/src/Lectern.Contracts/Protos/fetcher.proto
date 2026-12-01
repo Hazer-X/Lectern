@@ -1,0 +1,64 @@
+syntax = "proto3";
+
+package lectern.fetcher.v1;
+
+option csharp_namespace = "Lectern.Contracts.Fetcher";
+
+import "google/protobuf/timestamp.proto";
+
+// Downloads a page and returns it as a cleaned, sanitized article. Stateless: one URL in, one answer out.
+service Fetcher {
+  rpc Fetch (FetchRequest) returns (FetchResponse);
+}
+
+message FetchRequest {
+  string url = 1;
+}
+
+message FetchResponse {
+  oneof result {
+    FetchedArticle article = 1;
+    FetchError error = 2;
+  }
+}
+
+message FetchedArticle {
+  // The URL after redirects.
+  string final_url = 1;
+  optional string canonical_url = 2;
+  optional string title = 3;
+  optional string byline = 4;
+  optional string site_name = 5;
+  optional string excerpt = 6;
+  optional string lead_image_url = 7;
+  optional string language = 8;
+  google.protobuf.Timestamp published_at = 9;
+  // Sanitized HTML.
+  string html = 10;
+  // Plain text, for search.
+  string text = 11;
+  int32 word_count = 12;
+  int32 reading_minutes = 13;
+}
+
+enum FetchErrorCode {
+  FETCH_ERROR_CODE_UNSPECIFIED = 0;
+  FETCH_ERROR_CODE_INVALID_URL = 1;
+  FETCH_ERROR_CODE_BLOCKED = 2;
+  FETCH_ERROR_CODE_NOT_FOUND = 3;
+  FETCH_ERROR_CODE_TIMEOUT = 4;
+  FETCH_ERROR_CODE_TOO_LARGE = 5;
+  FETCH_ERROR_CODE_UNSUPPORTED_TYPE = 6;
+  FETCH_ERROR_CODE_TOO_MANY_REDIRECTS = 7;
+  FETCH_ERROR_CODE_UNREACHABLE = 8;
+  FETCH_ERROR_CODE_SERVER_ERROR = 9;
+  FETCH_ERROR_CODE_HTTP_ERROR = 10;
+  FETCH_ERROR_CODE_UNEXTRACTABLE = 11;
+}
+
+message FetchError {
+  FetchErrorCode code = 1;
+  string message = 2;
+  // True when trying again later may succeed (timeouts, unreachable hosts, 5xx).
+  bool transient = 3;
+}

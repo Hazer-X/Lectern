@@ -31,6 +31,8 @@ public sealed class TestSite : IAsyncLifetime
         _app = builder.Build();
 
         _app.MapGet("/article", () => Results.Bytes(ArticleBytes, Html));
+        _app.MapGet("/blog-post", () =>
+            Results.Bytes(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "blog-post.html")), Html));
         _app.MapGet("/xhtml", () => Results.Bytes(ArticleBytes, "application/xhtml+xml"));
         _app.MapGet("/json", () => Results.Text("{}", "application/json"));
         _app.MapGet("/no-content-type", async (HttpContext context) => await context.Response.Body.WriteAsync(ArticleBytes));
