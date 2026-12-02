@@ -1,4 +1,4 @@
-import { Navigate, Outlet, useLocation, useNavigate } from 'react-router'
+import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { errorMessage } from '../../api/client'
 import { AppShell } from '../../components/AppShell'
 import { useLogout, useMe, type User } from './api'
@@ -28,9 +28,37 @@ export function SignedInLayout() {
   }
 
   return (
-    <AppShell headerEnd={<UserMenu user={me.data} />}>
+    <AppShell headerEnd={<UserMenu user={me.data} />} nav={<MainNav />}>
       <Outlet />
     </AppShell>
+  )
+}
+
+const navLinks = [
+  { to: '/', label: 'Inbox' },
+  { to: '/archive', label: 'Archive' },
+  { to: '/favorites', label: 'Favorites' },
+  { to: '/save', label: 'Save a link' },
+]
+
+/** NavLink marks the current page with aria-current="page". */
+function MainNav() {
+  return (
+    <nav aria-label="Main" className="mt-2">
+      <ul className="flex flex-wrap gap-4">
+        {navLinks.map(({ to, label }) => (
+          <li key={to}>
+            <NavLink
+              to={to}
+              end
+              className="underline-offset-4 hover:underline aria-[current=page]:font-semibold aria-[current=page]:underline"
+            >
+              {label}
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+    </nav>
   )
 }
 

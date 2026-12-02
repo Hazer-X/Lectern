@@ -20,11 +20,14 @@ const defaults: Record<string, Handler> = {
   'GET /api/auth/antiforgery': () => json(200, { token: 'test-antiforgery-token' }),
   'GET /api/auth/options': () => json(200, { registrationOpen: false, oidc: null }),
   'GET /api/auth/me': () => json(401, { title: 'Unauthorized' }),
+  // An empty library, so signed-in pages render without extra setup.
+  'GET /api/articles': () => json(200, { items: [], nextCursor: null }),
+  'GET /api/tags': () => json(200, []),
 }
 
 /**
  * Replaces fetch with handlers keyed by "METHOD /path" (on top of signed-out defaults) and records every call.
- * Unknown routes answer 404.
+ * A key with a query string must match exactly; otherwise the path alone matches. Unknown routes answer 404.
  */
 export function fakeApi(handlers: Record<string, Handler> = {}): { calls: RecordedCall[] } {
   const routes = { ...defaults, ...handlers }
@@ -39,9 +42,11 @@ export function fakeApi(handlers: Record<string, Handler> = {}): { calls: Record
         body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
       }
       calls.push(call)
-      return (routes[`${call.method} ${call.path}`] ?? (() => json(404, { title: 'Not Found' })))(
-        call,
-      )
+      const handler =
+        routes[`${call.method} ${call.path}`] ??
+        routes[`${call.method} ${call.path.split('?')[0]}`] ??
+        (() => json(404, { title: 'Not Found' }))
+      return handler(call)
     }),
   )
   return { calls }

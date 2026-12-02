@@ -43,7 +43,7 @@ describe('signing in', () => {
 
     fillAndSubmit('alice', 'correct horse battery', 'Sign in')
 
-    expect(await screen.findByRole('heading', { name: 'Your library' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Inbox' })).toBeInTheDocument()
     expect(screen.getByText('alice')).toBeInTheDocument()
     const login = calls.find((c) => c.path === '/api/auth/login')
     expect(login?.headers['X-XSRF-TOKEN']).toBe('test-antiforgery-token')
@@ -146,7 +146,7 @@ describe('registering', () => {
 
     fillAndSubmit('alice', 'correct horse battery', 'Create account')
 
-    expect(await screen.findByRole('heading', { name: 'Your library' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Inbox' })).toBeInTheDocument()
     expect(calls.some((c) => c.method === 'POST' && c.path === '/api/auth/register')).toBe(true)
   })
 

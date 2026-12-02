@@ -1,6 +1,13 @@
 import type { ReactNode } from 'react'
 
-export function AppShell({ children, headerEnd }: { children: ReactNode; headerEnd?: ReactNode }) {
+interface AppShellProps {
+  children: ReactNode
+  headerEnd?: ReactNode
+  /** Site navigation, shown under the header. */
+  nav?: ReactNode
+}
+
+export function AppShell({ children, headerEnd, nav }: AppShellProps) {
   return (
     <div className="min-h-dvh bg-white text-slate-900">
       <a
@@ -9,9 +16,12 @@ export function AppShell({ children, headerEnd }: { children: ReactNode; headerE
       >
         Skip to content
       </a>
-      <header className="flex items-center justify-between gap-4 border-b border-slate-200 px-4 py-3">
-        <p className="text-lg font-semibold">Lectern</p>
-        {headerEnd}
+      <header className="border-b border-slate-200 px-4 py-3">
+        <div className="flex items-center justify-between gap-4">
+          <p className="text-lg font-semibold">Lectern</p>
+          {headerEnd}
+        </div>
+        {nav}
       </header>
       <main id="main" tabIndex={-1} className="mx-auto max-w-3xl px-4 py-8 focus:outline-none">
         {children}

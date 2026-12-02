@@ -1,4 +1,5 @@
 import { useId, type InputHTMLAttributes } from 'react'
+import { inputClass } from './styles'
 
 interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   label: string
@@ -17,7 +18,7 @@ export function TextField({ label, hint, ...input }: TextFieldProps) {
       <input
         id={id}
         aria-describedby={hint ? hintId : undefined}
-        className="rounded border border-slate-400 px-3 py-2 focus:outline-2 focus:outline-offset-2 focus:outline-slate-900"
+        className={inputClass}
         {...input}
       />
       {hint && (

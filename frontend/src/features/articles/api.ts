@@ -1,13 +1,23 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query'
 import { api } from '../../api/client'
 import type { Schemas } from '../../api/types'
+import { articleKeys, changeCachedArticle, type ArticleFilters } from './cache'
 
 /** An article without its body. `failureReason` is also set while a retry is scheduled. */
 export type ArticleSummary = Schemas['ArticleSummary']
+export type ArticlePage = Schemas['ArticlePage']
 
-const pollInterval = 1500
+/** The fields a reader changes from a list; anything left out stays as it is. */
+export type ArticleChanges = Partial<Record<'isArchived' | 'isFavorite', boolean>>
 
-const articleKey = (id: number) => ['articles', id] as const
+const detailPollInterval = 1500
+const listPollInterval = 3000
 
 /** True while a fetch is about to happen or running; false once ready, failed or waiting for a later retry. */
 export function isBeingFetched(article: ArticleSummary): boolean {
@@ -15,6 +25,28 @@ export function isBeingFetched(article: ArticleSummary): boolean {
     article.status === 'Fetching' ||
     (article.status === 'Pending' && article.failureReason === null)
   )
+}
+
+export function listUrl(filters: ArticleFilters, cursor: string | null): string {
+  const params = new URLSearchParams({ view: filters.view })
+  if (filters.tag !== undefined) params.set('tag', String(filters.tag))
+  if (filters.q) params.set('q', filters.q)
+  if (cursor) params.set('cursor', cursor)
+  return `/api/articles?${params}`
+}
+
+/** Pages of a list, newest first. Refreshes while any loaded article is still being fetched. */
+export function useArticles(filters: ArticleFilters) {
+  return useInfiniteQuery({
+    queryKey: articleKeys.list(filters),
+    queryFn: ({ pageParam }) => api<ArticlePage>(listUrl(filters, pageParam)),
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
+    refetchInterval: (query) =>
+      query.state.data?.pages.some((page) => page.items.some(isBeingFetched))
+        ? listPollInterval
+        : false,
+  })
 }
 
 export function useSaveArticle() {
@@ -25,16 +57,65 @@ export function useSaveArticle() {
         method: 'POST',
         body: { url } satisfies Schemas['SaveArticleRequest'],
       }),
-    onSuccess: (article) => queryClient.setQueryData(articleKey(article.id), article),
+    onSuccess: async (article) => {
+      queryClient.setQueryData(articleKeys.detail(article.id), article)
+      await queryClient.invalidateQueries({ queryKey: articleKeys.lists })
+    },
   })
 }
 
 /** One article's summary, refreshed while it is being fetched so its status stays live. */
 export function useArticle(id: number) {
   return useQuery({
-    queryKey: articleKey(id),
+    queryKey: articleKeys.detail(id),
     queryFn: () => api<ArticleSummary>(`/api/articles/${id}`),
     refetchInterval: (query) =>
-      query.state.data && isBeingFetched(query.state.data) ? pollInterval : false,
+      query.state.data && isBeingFetched(query.state.data) ? detailPollInterval : false,
   })
+}
+
+/**
+ * Archive/favorite changes show at once (optimistic) and are rolled back if the server refuses; the lists are
+ * refreshed afterwards either way.
+ */
+export function useUpdateArticle() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, changes }: { id: number; changes: ArticleChanges }) =>
+      api<ArticleSummary>(`/api/articles/${id}`, {
+        method: 'PATCH',
+        body: {
+          isArchived: changes.isArchived ?? null,
+          isFavorite: changes.isFavorite ?? null,
+        } satisfies Schemas['UpdateArticleRequest'],
+      }),
+    onMutate: async ({ id, changes }) => {
+      await queryClient.cancelQueries({ queryKey: articleKeys.all })
+      return { restore: changeCachedArticle(queryClient, id, (a) => ({ ...a, ...changes })) }
+    },
+    onError: (_error, _variables, onMutateResult) => onMutateResult?.restore(),
+    onSettled: () => refreshLists(queryClient),
+  })
+}
+
+/** Removes the article from every list at once; puts it back if the server refuses. */
+export function useDeleteArticle() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => api<void>(`/api/articles/${id}`, { method: 'DELETE' }),
+    onMutate: async (id) => {
+      await queryClient.cancelQueries({ queryKey: articleKeys.all })
+      return { restore: changeCachedArticle(queryClient, id, () => null) }
+    },
+    onError: (_error, _id, onMutateResult) => onMutateResult?.restore(),
+    onSettled: () => refreshLists(queryClient),
+  })
+}
+
+/**
+ * Refetches the lists without waiting: a returned promise would hold back the caller's onError (and its message)
+ * until the refetch finished, which on a slow connection is a long, silent wait.
+ */
+function refreshLists(queryClient: QueryClient): void {
+  void queryClient.invalidateQueries({ queryKey: articleKeys.lists })
 }

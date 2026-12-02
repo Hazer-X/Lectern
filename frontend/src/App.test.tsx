@@ -12,7 +12,7 @@ describe('App shell', () => {
     fakeApi(signedIn)
     renderApp('/')
 
-    const heading = await screen.findByRole('heading', { level: 1, name: 'Your library' })
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Inbox' })
     expect(screen.getByRole('main')).toContainElement(heading)
   })
 
