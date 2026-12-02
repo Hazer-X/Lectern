@@ -140,15 +140,12 @@ public sealed class ArticleReaderTests(MariaDbFixture database)
     private static async Task<long> AddFetchedAsync(LecternApiFactory api, Guid userId, string html)
     {
         await using var db = MariaDbFixture.CreateContext(api.ConnectionString, userId);
-        var article = TestData.NewArticle(userId, $"https://example.com/{Guid.NewGuid():N}");
-        article.Status = ArticleStatus.Ready;
-        article.Title = "A post";
+        var article = TestData.NewFetchedArticle(userId, html);
         article.Byline = "Ada";
         article.PublishedAt = Published;
         article.WordCount = 3;
         article.Language = "en";
         article.CanonicalUrl = "https://example.com/canonical";
-        article.Content = new ArticleContent { UserId = userId, Html = html, SearchText = "A post" };
         db.Articles.Add(article);
         await db.SaveChangesAsync(Ct);
         return article.Id;

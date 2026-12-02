@@ -843,6 +843,183 @@ export interface paths {
     }
     trace?: never
   }
+  '/api/articles/{id}/highlights': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          id: number
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['HighlightResponse'][]
+          }
+        }
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content?: never
+        }
+      }
+    }
+    put?: never
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          id: number
+        }
+        cookie?: never
+      }
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['CreateHighlightRequest']
+        }
+      }
+      responses: {
+        /** @description Created */
+        201: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['HighlightResponse']
+          }
+        }
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/problem+json': components['schemas']['HttpValidationProblemDetails']
+          }
+        }
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content?: never
+        }
+        /** @description Conflict */
+        409: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/highlights/{id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    delete: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          id: number
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description No Content */
+        204: {
+          headers: {
+            [name: string]: unknown
+          }
+          content?: never
+        }
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content?: never
+        }
+      }
+    }
+    options?: never
+    head?: never
+    patch: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          id: number
+        }
+        cookie?: never
+      }
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['UpdateHighlightRequest']
+        }
+      }
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['HighlightResponse']
+          }
+        }
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/problem+json': components['schemas']['HttpValidationProblemDetails']
+          }
+        }
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content?: never
+        }
+      }
+    }
+    trace?: never
+  }
   '/api/settings': {
     parameters: {
       query?: never
@@ -963,8 +1140,38 @@ export interface components {
       name: string
       token: string
     }
+    CreateHighlightRequest: {
+      quote: null | string
+      prefix: null | string
+      suffix: null | string
+      /** Format: int32 */
+      startOffset: null | number
+      /** Format: int32 */
+      endOffset: null | number
+      color: null | components['schemas']['HighlightColor']
+      note: null | string
+    }
     CreateTokenRequest: {
       name: null | string
+    }
+    /** @enum {unknown} */
+    HighlightColor: 'Yellow' | 'Green' | 'Blue' | 'Pink'
+    HighlightResponse: {
+      /** Format: int64 */
+      id: number
+      /** Format: int64 */
+      articleId: number
+      quote: string
+      prefix: null | string
+      suffix: null | string
+      /** Format: int32 */
+      startOffset: number
+      /** Format: int32 */
+      endOffset: number
+      color: components['schemas']['HighlightColor']
+      note: null | string
+      /** Format: date-time */
+      createdAt: string
     }
     HttpValidationProblemDetails: {
       type?: null | string
@@ -1052,6 +1259,10 @@ export interface components {
       isFavorite: null | boolean
       /** Format: double */
       progressPercent: null | number
+    }
+    UpdateHighlightRequest: {
+      color: null | components['schemas']['HighlightColor']
+      note: null | string
     }
     UserResponse: {
       /** Format: uuid */

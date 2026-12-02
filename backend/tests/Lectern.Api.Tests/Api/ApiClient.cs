@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Lectern.Api.Features.Auth;
@@ -29,6 +30,10 @@ public sealed class ApiClient(HttpClient http) : IDisposable
 
     public async Task<HttpResponseMessage> PatchAsync(string path, object body) =>
         await SendAsync(await WithAntiforgeryAsync(new HttpRequestMessage(HttpMethod.Patch, path) { Content = JsonContent.Create(body) }));
+
+    /// <summary>Sends <paramref name="json"/> exactly as written, including JSON a serializer would refuse to write.</summary>
+    public async Task<HttpResponseMessage> SendJsonAsync(HttpMethod method, string path, string json) =>
+        await SendAsync(await WithAntiforgeryAsync(new HttpRequestMessage(method, path) { Content = new StringContent(json, Encoding.UTF8, "application/json") }));
 
     public async Task<HttpResponseMessage> DeleteAsync(string path) =>
         await SendAsync(await WithAntiforgeryAsync(new HttpRequestMessage(HttpMethod.Delete, path)));

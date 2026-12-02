@@ -8,7 +8,9 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using MySqlConnector;
 
 namespace Lectern.Api.Tests.Api;
 
@@ -50,6 +52,18 @@ public sealed class LecternApiFactory : WebApplicationFactory<Program>
     public static async Task<LecternApiFactory> StartAsync(
         MariaDbFixture database, Dictionary<string, string>? settings = null, Action<IServiceCollection>? configureServices = null) =>
         new(await database.CreateMigratedDatabaseAsync(), settings ?? [], configureServices ?? (_ => { }));
+
+    /// <summary>
+    /// Also closes the pooled connections to this test's database. Every test has its own database, so its pool is
+    /// never used again, and idle connections left in it pile up until MariaDB refuses new ones.
+    /// </summary>
+    public override async ValueTask DisposeAsync()
+    {
+        await base.DisposeAsync();
+        // The provider adds its own options to the connection string, so the pool is found through a connection it made.
+        await using var db = MariaDbFixture.CreateContext(ConnectionString, userId: null);
+        await MySqlConnection.ClearPoolAsync((MySqlConnection)db.Database.GetDbConnection());
+    }
 
     /// <summary>A client with its own cookie jar. HTTPS, because the auth and anti-forgery cookies are Secure-only.</summary>
     public ApiClient CreateApiClient() => CreateApiClient(new Uri("https://localhost"));

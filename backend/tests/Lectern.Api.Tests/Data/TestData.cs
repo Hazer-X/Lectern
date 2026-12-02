@@ -35,6 +35,16 @@ internal static class TestData
         };
     }
 
+    /// <summary>An unsaved, fetched article with <paramref name="html"/> as its body.</summary>
+    public static Article NewFetchedArticle(Guid userId, string html)
+    {
+        var article = NewArticle(userId, $"https://example.com/{Guid.NewGuid():N}");
+        article.Status = ArticleStatus.Ready;
+        article.Title = "A post";
+        article.Content = new ArticleContent { UserId = userId, Html = html, SearchText = "A post" };
+        return article;
+    }
+
     /// <summary>Saves exactly one row of every user-owned entity type for <paramref name="userId"/>.</summary>
     public static async Task SeedOneOfEachAsync(MariaDbFixture database, Guid userId)
     {
@@ -61,7 +71,7 @@ internal static class TestData
             UserId = userId,
             ArticleId = article.Id,
             Quote = "Hi",
-            Color = "yellow",
+            Color = HighlightColor.Yellow,
             EndOffset = 2,
             CreatedAt = DateTimeOffset.UtcNow,
         });
