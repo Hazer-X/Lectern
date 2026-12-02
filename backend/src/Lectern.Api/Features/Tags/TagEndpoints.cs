@@ -41,7 +41,7 @@ public static class TagEndpoints
     private static async Task<Results<Created<TagSummary>, Ok<TagSummary>, ValidationProblem>> CreateAsync(
         TagRequest request, LecternDbContext db, ICurrentUser currentUser, CancellationToken cancellationToken)
     {
-        if (CleanName(request.Name) is not { } name)
+        if (Tag.CleanName(request.Name) is not { } name)
         {
             return InvalidName();
         }
@@ -71,7 +71,7 @@ public static class TagEndpoints
     private static async Task<Results<Ok<TagSummary>, ValidationProblem, NotFound, ProblemHttpResult>> RenameAsync(
         long id, TagRequest request, LecternDbContext db, CancellationToken cancellationToken)
     {
-        if (CleanName(request.Name) is not { } name)
+        if (Tag.CleanName(request.Name) is not { } name)
         {
             return InvalidName();
         }
@@ -168,13 +168,6 @@ public static class TagEndpoints
     /// <summary>Compared by the database, so the collation decides what counts as the same name.</summary>
     private static Task<Tag?> FindByNameAsync(LecternDbContext db, string name, CancellationToken cancellationToken) =>
         db.Tags.FirstOrDefaultAsync(t => t.Name == name, cancellationToken);
-
-    /// <summary>Trimmed; null if empty, too long or containing control characters.</summary>
-    private static string? CleanName(string? name)
-    {
-        var trimmed = name?.Trim();
-        return string.IsNullOrEmpty(trimmed) || trimmed.Length > Tag.MaxNameLength || trimmed.Any(char.IsControl) ? null : trimmed;
-    }
 
     private static ValidationProblem InvalidName() => Invalid("name", $"Give the tag a name of 1 to {Tag.MaxNameLength} characters.");
 

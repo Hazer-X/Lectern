@@ -192,9 +192,7 @@ public sealed partial class FetchQueueProcessor(
     /// <summary>A shortened URL would point somewhere else, so one that doesn't fit is dropped instead.</summary>
     private static string? UrlOrNull(string url) => url.Length is > 0 and <= ArticleLimits.Url ? url : null;
 
-    /// <summary>Cuts to <paramref name="max"/> UTF-16 units without splitting a surrogate pair.</summary>
-    private static string Cut(string text, int max) =>
-        text.Length <= max ? text : text[..(char.IsHighSurrogate(text[max - 1]) ? max - 1 : max)];
+    private static string Cut(string text, int max) => ArticleLimits.Truncate(text, max);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The Fetcher is unavailable; article {ArticleId} will wait for it.")]
     private partial void LogFetcherUnavailable(long articleId);

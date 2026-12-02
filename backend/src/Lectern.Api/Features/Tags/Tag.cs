@@ -12,6 +12,13 @@ public sealed class Tag : IUserOwned
     public long Id { get; set; }
     public Guid UserId { get; set; }
     public required string Name { get; set; }
+
+    /// <summary>Trimmed; null if empty, too long or containing control characters.</summary>
+    public static string? CleanName(string? name)
+    {
+        var trimmed = name?.Trim();
+        return string.IsNullOrEmpty(trimmed) || trimmed.Length > MaxNameLength || trimmed.Any(char.IsControl) ? null : trimmed;
+    }
 }
 
 public sealed class ArticleTag : IUserOwned

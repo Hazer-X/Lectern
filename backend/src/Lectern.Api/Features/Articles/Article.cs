@@ -24,6 +24,10 @@ public static class ArticleLimits
     public const int Excerpt = 1024;
     public const int Language = 16;
     public const int FailureReason = 512;
+
+    /// <summary>Cuts to <paramref name="max"/> UTF-16 units without splitting a surrogate pair.</summary>
+    public static string Truncate(string text, int max) =>
+        text.Length <= max ? text : text[..(char.IsHighSurrogate(text[max - 1]) ? max - 1 : max)];
 }
 
 public sealed class Article : IUserOwned

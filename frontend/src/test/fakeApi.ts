@@ -24,6 +24,7 @@ const defaults: Record<string, Handler> = {
   // An empty library, so signed-in pages render without extra setup.
   'GET /api/articles': () => json(200, { items: [], nextCursor: null }),
   'GET /api/tags': () => json(200, []),
+  'GET /api/imports': () => json(200, []),
   'GET /api/settings': () => json(200, defaultSettings),
 }
 
@@ -41,7 +42,12 @@ export function fakeApi(handlers: Record<string, Handler> = {}): { calls: Record
         method: init?.method ?? 'GET',
         path: String(input),
         headers: { ...(init?.headers as Record<string, string> | undefined) },
-        body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
+        body:
+          init?.body instanceof FormData
+            ? init.body
+            : typeof init?.body === 'string'
+              ? JSON.parse(init.body)
+              : undefined,
       }
       calls.push(call)
       const handler =

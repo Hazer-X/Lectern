@@ -36,9 +36,9 @@ internal static class TestData
     }
 
     /// <summary>An unsaved, fetched article with <paramref name="html"/> as its body.</summary>
-    public static Article NewFetchedArticle(Guid userId, string html)
+    public static Article NewFetchedArticle(Guid userId, string html, string? url = null)
     {
-        var article = NewArticle(userId, $"https://example.com/{Guid.NewGuid():N}");
+        var article = NewArticle(userId, url ?? $"https://example.com/{Guid.NewGuid():N}");
         article.Status = ArticleStatus.Ready;
         article.Title = "A post";
         article.Content = new ArticleContent { UserId = userId, Html = html, SearchText = "A post" };

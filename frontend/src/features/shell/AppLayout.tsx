@@ -1,4 +1,4 @@
-import { Archive, Inbox, LogOut, Plus, Star, Tags, type LucideIcon } from 'lucide-react'
+import { Archive, Inbox, LogOut, Plus, Settings, Star, Tags, type LucideIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router'
 import { errorMessage } from '../../api/client'
@@ -16,6 +16,7 @@ const navLinks: { to: string; label: string; icon: LucideIcon }[] = [
   { to: '/archive', label: 'Archive', icon: Archive },
   { to: '/favorites', label: 'Favorites', icon: Star },
   { to: '/tags', label: 'Tags', icon: Tags },
+  { to: '/settings', label: 'Settings', icon: Settings },
 ]
 
 /**
@@ -57,7 +58,7 @@ function MainNav() {
       aria-label="Main"
       className="sticky bottom-0 border-t border-line bg-page [grid-area:nav] md:static md:flex-1 md:border-0 md:bg-transparent"
     >
-      <ul className="grid grid-cols-4 md:flex md:flex-col md:gap-1">
+      <ul className="grid grid-cols-5 md:flex md:flex-col md:gap-1">
         {navLinks.map(({ to, label, icon: Icon }) => (
           <li key={to}>
             <NavLink

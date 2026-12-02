@@ -70,6 +70,43 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/export': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get: {
+      parameters: {
+        query?: {
+          format?: string
+        }
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/problem+json': components['schemas']['HttpValidationProblemDetails']
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/auth/antiforgery': {
     parameters: {
       query?: never
@@ -1020,6 +1057,126 @@ export interface paths {
     }
     trace?: never
   }
+  '/api/imports': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ImportJobResponse'][]
+          }
+        }
+      }
+    }
+    put?: never
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody: {
+        content: {
+          'multipart/form-data': components['schemas']['IFormFile']
+        }
+      }
+      responses: {
+        /** @description Accepted */
+        202: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ImportJobResponse']
+          }
+        }
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/problem+json': components['schemas']['HttpValidationProblemDetails']
+          }
+        }
+        /** @description Payload Too Large */
+        413: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/problem+json': components['schemas']['ProblemDetails']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/imports/{id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          id: number
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ImportJobResponse']
+          }
+        }
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content?: never
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/settings': {
     parameters: {
       query?: never
@@ -1184,6 +1341,32 @@ export interface components {
         [key: string]: string[]
       }
     }
+    /** Format: binary */
+    IFormFile: string
+    ImportJobResponse: {
+      /** Format: int64 */
+      id: number
+      source: components['schemas']['ImportSource']
+      status: components['schemas']['ImportStatus']
+      /** Format: int32 */
+      total: number
+      /** Format: int32 */
+      processed: number
+      /** Format: int32 */
+      failed: number
+      /** Format: int32 */
+      articlesReady: number
+      /** Format: int32 */
+      articlesPending: number
+      /** Format: int32 */
+      articlesFailed: number
+      /** Format: date-time */
+      createdAt: string
+    }
+    /** @enum {unknown} */
+    ImportSource: 'Pocket' | 'Instapaper' | 'Omnivore' | 'UrlList' | 'Lectern'
+    /** @enum {unknown} */
+    ImportStatus: 'Pending' | 'Running' | 'Completed' | 'Failed'
     LoginRequest: {
       userName: null | string
       password: null | string

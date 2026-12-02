@@ -76,6 +76,19 @@ describe('api', () => {
     expect(calls[0]?.headers['X-XSRF-TOKEN']).toBeUndefined()
   })
 
+  test('FormData bodies skip the JSON content-type header and still carry the anti-forgery token', async () => {
+    const { calls } = fakeApi({ 'POST /api/uploads': () => json(202, { id: 1 }) })
+    const form = new FormData()
+    form.append('source', 'Pocket')
+
+    await api('/api/uploads', { method: 'POST', body: form })
+
+    const upload = calls.find((c) => c.path === '/api/uploads')
+    expect(upload?.headers['Content-Type']).toBeUndefined()
+    expect(upload?.headers['X-XSRF-TOKEN']).toBe('test-antiforgery-token')
+    expect(upload?.body).toBe(form)
+  })
+
   test('turns a problem response into an ApiError', async () => {
     fakeApi({ 'GET /api/things': () => json(403, { title: 'Registration is closed.' }) })
 

@@ -35,6 +35,12 @@ public sealed class ApiClient(HttpClient http) : IDisposable
     public async Task<HttpResponseMessage> SendJsonAsync(HttpMethod method, string path, string json) =>
         await SendAsync(await WithAntiforgeryAsync(new HttpRequestMessage(method, path) { Content = new StringContent(json, Encoding.UTF8, "application/json") }));
 
+    public async Task<HttpResponseMessage> PostMultipartAsync(string path, MultipartFormDataContent content) =>
+        await SendAsync(await WithAntiforgeryAsync(new HttpRequestMessage(HttpMethod.Post, path) { Content = content }));
+
+    public Task<HttpResponseMessage> PostMultipartWithoutAntiforgeryAsync(string path, MultipartFormDataContent content, string? bearerToken = null) =>
+        SendAsync(new HttpRequestMessage(HttpMethod.Post, path) { Content = content }, bearerToken);
+
     public async Task<HttpResponseMessage> DeleteAsync(string path) =>
         await SendAsync(await WithAntiforgeryAsync(new HttpRequestMessage(HttpMethod.Delete, path)));
 

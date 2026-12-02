@@ -10,6 +10,7 @@ public enum ImportSource
     Instapaper,
     Omnivore,
     UrlList,
+    Lectern,
 }
 
 public enum ImportStatus
