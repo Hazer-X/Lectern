@@ -115,6 +115,12 @@ describe('single sign-on', () => {
 
     const link = await screen.findByRole('link', { name: 'Sign in with Example SSO' })
     expect(link).toHaveAttribute('href', '/api/auth/oidc/login?returnTo=%2Farticles%2F5')
+
+    fireEvent.click(screen.getByLabelText('Keep me signed in on this device'))
+    expect(link).toHaveAttribute(
+      'href',
+      '/api/auth/oidc/login?returnTo=%2Farticles%2F5&rememberMe=true',
+    )
   })
 
   test('is not offered when the server has none', async () => {

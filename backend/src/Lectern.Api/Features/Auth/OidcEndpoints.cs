@@ -23,26 +23,28 @@ public static class OidcEndpoints
     }
 
     /// <summary>Starts the provider's sign-in (authorization code flow with PKCE).</summary>
-    private static async Task<IResult> LoginAsync(string? returnTo, IAuthenticationSchemeProvider schemes, SignInManager<AppUser> signIn)
+    private static async Task<IResult> LoginAsync(
+        IAuthenticationSchemeProvider schemes, SignInManager<AppUser> signIn, string? returnTo = null, bool rememberMe = false)
     {
         if (await schemes.GetSchemeAsync(Scheme) is null)
         {
             return Results.NotFound();
         }
 
-        var redirectUrl = $"{CompletePath}?returnTo={Uri.EscapeDataString(ReturnUrl.Sanitize(returnTo))}";
+        var redirectUrl = $"{CompletePath}?returnTo={Uri.EscapeDataString(ReturnUrl.Sanitize(returnTo))}{(rememberMe ? "&rememberMe=true" : "")}";
         return Results.Challenge(signIn.ConfigureExternalAuthenticationProperties(Scheme, redirectUrl), [Scheme]);
     }
 
     /// <summary>The provider's answer arrives here (via the external cookie): sign in, or create the account.</summary>
     private static async Task<IResult> CompleteAsync(
-        string? returnTo,
         HttpContext context,
         IAuthenticationSchemeProvider schemes,
         SignInManager<AppUser> signIn,
         UserManager<AppUser> users,
         UserRegistration registration,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? returnTo = null,
+        bool rememberMe = false)
     {
         if (await schemes.GetSchemeAsync(Scheme) is null)
         {
@@ -56,7 +58,7 @@ public static class OidcEndpoints
             return LoginError("sso-failed");
         }
 
-        var existing = await signIn.ExternalLoginSignInAsync(info.LoginProvider, info.ProviderKey, isPersistent: false, bypassTwoFactor: true);
+        var existing = await signIn.ExternalLoginSignInAsync(info.LoginProvider, info.ProviderKey, isPersistent: rememberMe, bypassTwoFactor: true);
         if (existing.Succeeded)
         {
             return Results.LocalRedirect(ReturnUrl.Sanitize(returnTo));
@@ -73,7 +75,7 @@ public static class OidcEndpoints
         switch (await registration.RegisterAsync(userName, user => users.AddLoginAsync(user, info), cancellationToken))
         {
             case RegistrationResult.Created created:
-                await signIn.SignInAsync(created.User, isPersistent: false);
+                await signIn.SignInAsync(created.User, isPersistent: rememberMe);
                 return Results.LocalRedirect(ReturnUrl.Sanitize(returnTo));
             case RegistrationResult.Closed:
                 return LoginError("registration-closed");

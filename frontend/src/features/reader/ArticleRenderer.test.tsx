@@ -123,7 +123,7 @@ describe('ArticleRenderer', () => {
 
     expect(container.innerHTML).toBe(
       '<h2>Part</h2><h3>Sub</h3><ul><li>One</li></ul><blockquote><p>Quote</p></blockquote>' +
-        '<pre><code>x &lt; y</code></pre><table><tbody><tr><td>Cell</td></tr></tbody></table><hr><p>A<br>B</p>',
+        '<pre><code>x &lt; y</code></pre><section aria-label="Scrollable table" class="article-table-wrap"><table><tbody><tr><td>Cell</td></tr></tbody></table></section><hr><p>A<br>B</p>',
     )
   })
 })

@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query'
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterEach, beforeEach, vi } from 'vitest'
@@ -27,6 +28,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
   resetAntiforgeryToken()
+  onlineManager.setOnline(true)
   localStorage.clear()
   delete document.documentElement.dataset.theme
 })

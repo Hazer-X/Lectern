@@ -22,7 +22,7 @@ export function ArticleList({ filters }: { filters: ArticleFilters }) {
   }, [hasNextPage, isFetchingNextPage, fetchNextPage])
 
   if (articles.isPending) return <output className="mt-6 block">Loading…</output>
-  if (articles.isError) {
+  if (articles.isError && !articles.data) {
     return (
       <div className="mt-6">
         <ErrorAlert error={articles.error} />

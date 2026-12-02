@@ -146,6 +146,13 @@ function renderElement(
     case 'h1':
       // The page's own heading is the article title, so the article's headings start one level down.
       return <h2 title={title}>{children}</h2>
+    case 'table':
+      // Wide tables scroll inside the article instead of breaking narrow mobile viewports.
+      return (
+        <section aria-label="Scrollable table" className="article-table-wrap">
+          <table title={title}>{children}</table>
+        </section>
+      )
     default:
       return voidTags.has(tag)
         ? createElement(tag, { title })

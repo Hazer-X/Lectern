@@ -175,11 +175,32 @@ public sealed class OidcTests(MariaDbFixture database)
         Assert.Equal("/login?error=sso-failed", response.Headers.Location?.ToString());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RememberMe_ControlsWhetherTheSingleSignOnCookiePersists(bool rememberMe)
+    {
+        await using var api = await LecternApiFactory.StartAsync(database, OidcSettings());
+        using var first = api.CreateApiClient();
+        using var returning = api.CreateApiClient();
+
+        var created = await CompleteAsync(first, sub: "provider-1", name: "alice", rememberMe: rememberMe);
+        var signedIn = await CompleteAsync(returning, sub: "provider-1", name: "alice", rememberMe: rememberMe);
+
+        foreach (var response in new[] { created, signedIn })
+        {
+            var cookie = Assert.Single(response.Headers.GetValues("Set-Cookie"), c => c.StartsWith("lectern.auth=", StringComparison.Ordinal));
+            Assert.Equal(rememberMe, cookie.Contains("expires=", StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
     /// <summary>Simulates the provider round-trip, then calls the real completion endpoint.</summary>
-    private static async Task<HttpResponseMessage> CompleteAsync(ApiClient client, string sub, string name, string returnTo = "/")
+    private static async Task<HttpResponseMessage> CompleteAsync(
+        ApiClient client, string sub, string name, string returnTo = "/", bool rememberMe = false)
     {
         await client.GetAsync($"{LecternApiFactory.ExternalLoginProbePath}?sub={sub}&name={name}");
-        var response = await client.GetAsync($"{OidcEndpoints.CompletePath}?returnTo={Uri.EscapeDataString(returnTo)}");
+        var query = $"returnTo={Uri.EscapeDataString(returnTo)}{(rememberMe ? "&rememberMe=true" : "")}";
+        var response = await client.GetAsync($"{OidcEndpoints.CompletePath}?{query}");
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         return response;
     }

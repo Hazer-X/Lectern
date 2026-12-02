@@ -86,7 +86,9 @@ public sealed class AuthTests(MariaDbFixture database)
         var me = await ApiClient.ReadAsync<AuthEndpoints.UserResponse>(await client.GetAsync("/api/auth/me"));
         Assert.Equal("alice", me.UserName);
 
-        Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsync("/api/auth/logout")).StatusCode);
+        var logout = await client.PostAsync("/api/auth/logout");
+        Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
+        Assert.Equal("\"cache\"", Assert.Single(logout.Headers.GetValues("Clear-Site-Data")));
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/me")).StatusCode);
     }
 

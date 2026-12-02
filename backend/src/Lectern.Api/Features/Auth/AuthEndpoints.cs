@@ -96,9 +96,11 @@ public static class AuthEndpoints
         return TypedResults.Ok(await ToResponseAsync(user, users));
     }
 
-    private static async Task<NoContent> LogoutAsync(SignInManager<AppUser> signIn)
+    private static async Task<NoContent> LogoutAsync(HttpContext context, SignInManager<AppUser> signIn)
     {
         await signIn.SignOutAsync();
+        // Drop cached article bodies from the browser's HTTP cache on shared devices.
+        context.Response.Headers["Clear-Site-Data"] = "\"cache\"";
         return TypedResults.NoContent();
     }
 

@@ -17,7 +17,8 @@ export function SignedInLayout() {
       </AppShell>
     )
   }
-  if (me.isError) {
+  // Keep showing the app when /me is already in the persisted cache (e.g. offline boot).
+  if (me.isError && me.data === undefined) {
     return (
       <AppShell>
         <p role="alert">Could not reach the server. Check your connection and reload the page.</p>

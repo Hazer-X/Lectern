@@ -19,8 +19,70 @@ export type ArticleContent = Schemas['ArticleContentResponse']
 /** The fields a reader changes from a list; anything left out stays as it is. */
 export type ArticleChanges = Partial<Record<'isArchived' | 'isFavorite', boolean>>
 
+export interface UpdateArticleVariables {
+  id: number
+  changes: ArticleChanges
+}
+
+export interface ProgressVariables {
+  id: number
+  progressPercent: number
+}
+
+export const articleMutationKeys = {
+  update: ['articles', 'update'] as const,
+  progress: ['articles', 'progress'] as const,
+}
+
 const detailPollInterval = 1500
 const listPollInterval = 3000
+
+function patchArticle({ id, changes }: UpdateArticleVariables): Promise<ArticleSummary> {
+  return api<ArticleSummary>(`/api/articles/${id}`, {
+    method: 'PATCH',
+    body: {
+      isArchived: changes.isArchived ?? null,
+      isFavorite: changes.isFavorite ?? null,
+      progressPercent: null,
+    } satisfies Schemas['UpdateArticleRequest'],
+  })
+}
+
+function patchProgress({ id, progressPercent }: ProgressVariables): Promise<ArticleSummary> {
+  return api<ArticleSummary>(`/api/articles/${id}`, {
+    method: 'PATCH',
+    body: {
+      isArchived: null,
+      isFavorite: null,
+      progressPercent,
+    } satisfies Schemas['UpdateArticleRequest'],
+    keepalive: true,
+  })
+}
+
+function applySavedProgress(queryClient: QueryClient, saved: ArticleSummary): void {
+  // Only the progress: an archive or favorite change made meanwhile has its own request and rollback.
+  changeCachedArticle(queryClient, saved.id, (article) => ({
+    ...article,
+    progressPercent: saved.progressPercent,
+  }))
+}
+
+/**
+ * Registers handlers for offline-capable mutations so paused mutations restored from IndexedDB after a reload
+ * know how to send themselves once the browser is back online.
+ */
+export function registerArticleMutations(queryClient: QueryClient): void {
+  queryClient.setMutationDefaults(articleMutationKeys.update, {
+    mutationFn: patchArticle,
+    onSettled: (_data, _error, variables: UpdateArticleVariables) =>
+      refreshArticle(queryClient, variables.id),
+  })
+  queryClient.setMutationDefaults(articleMutationKeys.progress, {
+    mutationFn: patchProgress,
+    onSuccess: (saved: ArticleSummary) => applySavedProgress(queryClient, saved),
+  })
+}
 
 /** True while a fetch is about to happen or running; false once ready, failed or waiting for a later retry. */
 export function isBeingFetched(article: ArticleSummary): boolean {
@@ -92,53 +154,49 @@ export function useArticleContent(id: number, enabled: boolean) {
 }
 
 /**
- * Archive/favorite changes show at once (optimistic) and are rolled back if the server refuses; the lists are
- * refreshed afterwards either way.
+ * Archive/favorite changes show at once (optimistic), queue while offline, and roll back if the server refuses;
+ * the lists are refreshed afterwards either way.
  */
 export function useUpdateArticle() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, changes }: { id: number; changes: ArticleChanges }) =>
-      api<ArticleSummary>(`/api/articles/${id}`, {
-        method: 'PATCH',
-        body: {
-          isArchived: changes.isArchived ?? null,
-          isFavorite: changes.isFavorite ?? null,
-          progressPercent: null,
-        } satisfies Schemas['UpdateArticleRequest'],
-      }),
-    onMutate: async ({ id, changes }) => {
+    mutationKey: articleMutationKeys.update,
+    mutationFn: patchArticle,
+    onMutate: async ({ id, changes }: UpdateArticleVariables) => {
       await queryClient.cancelQueries({ queryKey: articleKeys.all })
       return { restore: changeCachedArticle(queryClient, id, (a) => ({ ...a, ...changes })) }
     },
     onError: (_error, _variables, onMutateResult) => onMutateResult?.restore(),
-    onSettled: () => refreshLists(queryClient),
+    onSettled: (_data, _error, variables) => refreshArticle(queryClient, variables.id),
   })
 }
 
 /**
- * Saves how far the article has been read. Not a mutation: it may be sent while the reader closes, so it must not
- * depend on a mounted component. keepalive lets it finish when the tab closes.
+ * Saves how far the article has been read. Runs directly on the mutation cache so it can finish after the reader
+ * unmounts (keepalive) and pause/resume automatically when offline.
  */
 export async function saveProgress(
   queryClient: QueryClient,
   id: number,
   progressPercent: number,
 ): Promise<void> {
-  const saved = await api<ArticleSummary>(`/api/articles/${id}`, {
-    method: 'PATCH',
-    body: {
-      isArchived: null,
-      isFavorite: null,
-      progressPercent,
-    } satisfies Schemas['UpdateArticleRequest'],
-    keepalive: true,
-  })
-  // Only the progress: an archive or favorite change made meanwhile has its own request and rollback.
-  changeCachedArticle(queryClient, id, (article) => ({
+  const restore = changeCachedArticle(queryClient, id, (article) => ({
     ...article,
-    progressPercent: saved.progressPercent,
+    progressPercent,
   }))
+
+  const mutation = queryClient
+    .getMutationCache()
+    .build<ArticleSummary, Error, ProgressVariables, unknown>(queryClient, {
+      mutationKey: articleMutationKeys.progress,
+    })
+
+  try {
+    await mutation.execute({ id, progressPercent })
+  } catch (error) {
+    restore()
+    throw error
+  }
 }
 
 /** Removes the article from every list at once; puts it back if the server refuses. */
@@ -179,4 +237,9 @@ export function useSetArticleTags() {
  */
 function refreshLists(queryClient: QueryClient): void {
   void queryClient.invalidateQueries({ queryKey: articleKeys.lists })
+}
+
+function refreshArticle(queryClient: QueryClient, id: number): void {
+  refreshLists(queryClient)
+  void queryClient.invalidateQueries({ queryKey: articleKeys.detail(id) })
 }

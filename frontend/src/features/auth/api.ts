@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, api, resetAntiforgeryToken } from '../../api/client'
 import type { Schemas } from '../../api/types'
+import { clearOfflineData } from '../../pwa/offlineCache'
 
 export type User = Schemas['UserResponse']
 
@@ -37,10 +38,11 @@ function useSignIn(path: string) {
   return useMutation({
     mutationFn: (body: Credentials & { rememberMe?: boolean }) =>
       api<User>(path, { method: 'POST', body }),
-    onSuccess: (user) => {
+    onSuccess: async (user) => {
       resetAntiforgeryToken()
       // A previous session may have expired without a logout; nothing cached for it may leak into this one.
       queryClient.clear()
+      await clearOfflineData()
       queryClient.setQueryData(meKey, user)
     },
   })
@@ -53,10 +55,11 @@ export function useLogout() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () => api<void>('/api/auth/logout', { method: 'POST' }),
-    onSuccess: () => {
+    onSuccess: async () => {
       resetAntiforgeryToken()
       // Drop everything cached for this user before anyone else signs in on this device.
       queryClient.clear()
+      await clearOfflineData()
       queryClient.setQueryData(meKey, null)
     },
   })

@@ -61,12 +61,11 @@ function Reader({ id }: { id: number }) {
   })
 
   if (article.isPending) return <output>Loading…</output>
-  if (article.isError) {
-    if (article.error instanceof ApiError && article.error.status === 404) return <NotFoundPage />
-    return <ErrorAlert error={article.error} />
+  if (article.isError && article.error instanceof ApiError && article.error.status === 404) {
+    return <NotFoundPage />
   }
-
   const summary = article.data
+  if (!summary) return <ErrorAlert error={article.error} />
   return (
     <article className="flex flex-col gap-6">
       {/* Stays at the top while reading, so the actions never sit between the title and the text. */}
@@ -133,7 +132,7 @@ function ArticleBody({
 }: Omit<ArticleTextProps, 'content'> & { content: ReturnType<typeof useArticleContent> }) {
   if (text.article.status !== 'Ready') return <NotReady article={text.article} />
   if (content.isPending) return <output>Loading the article…</output>
-  if (content.isError) return <ErrorAlert error={content.error} />
+  if (!content.data) return <ErrorAlert error={content.error} />
   return <ArticleText {...text} content={content.data} />
 }
 

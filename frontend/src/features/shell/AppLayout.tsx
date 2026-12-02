@@ -10,6 +10,8 @@ import { SkipLink } from '../../components/SkipLink'
 import { focusRing } from '../../components/styles'
 import { useLogout, type User } from '../auth/api'
 import { SaveLinkForm } from '../save/SaveLinkForm'
+import { InstallButton } from '../../pwa/InstallButton'
+import { OfflineBanner } from '../../pwa/OfflineBanner'
 
 const navLinks: { to: string; label: string; icon: LucideIcon }[] = [
   { to: '/', label: 'Inbox', icon: Inbox },
@@ -45,7 +47,10 @@ export function AppLayout({ user, children }: { user: User; children: ReactNode 
         tabIndex={-1}
         className="min-w-0 flex-1 px-4 pt-6 pb-24 [grid-area:main] focus:outline-none md:px-10 md:py-10"
       >
-        <div className="mx-auto max-w-3xl">{children}</div>
+        <div className="mx-auto max-w-3xl">
+          <OfflineBanner />
+          {children}
+        </div>
       </main>
     </div>
   )
@@ -56,7 +61,7 @@ function MainNav() {
   return (
     <nav
       aria-label="Main"
-      className="sticky bottom-0 border-t border-line bg-page [grid-area:nav] md:static md:flex-1 md:border-0 md:bg-transparent"
+      className="sticky bottom-0 border-t border-line bg-page pb-[env(safe-area-inset-bottom)] [grid-area:nav] md:static md:flex-1 md:border-0 md:bg-transparent md:pb-0"
     >
       <ul className="grid grid-cols-5 md:flex md:flex-col md:gap-1">
         {navLinks.map(({ to, label, icon: Icon }) => (
@@ -84,7 +89,7 @@ function SaveLinkButton() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`fixed right-4 bottom-20 z-10 inline-flex size-14 items-center justify-center gap-2 rounded-full bg-accent font-medium text-on-accent shadow-lg hover:opacity-90 md:static md:h-auto md:w-full md:rounded-md md:px-4 md:py-2 md:shadow-none ${focusRing}`}
+        className={`fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-10 inline-flex size-14 items-center justify-center gap-2 rounded-full bg-accent font-medium text-on-accent shadow-lg hover:opacity-90 md:static md:h-auto md:w-full md:rounded-md md:px-4 md:py-2 md:shadow-none ${focusRing}`}
       >
         <Plus aria-hidden="true" className="size-6 md:size-5" />
         <span className="sr-only md:not-sr-only">Save link</span>
@@ -110,20 +115,23 @@ function Account({ user }: { user: User }) {
   const navigate = useNavigate()
   return (
     <div className="flex flex-col gap-1 border-b border-line px-2 py-1.5 [grid-area:account] md:border-0 md:p-0">
-      <ShortcutsHelp />
-      <div className="flex items-center gap-2 md:px-2">
-        <p className="hidden min-w-0 flex-1 truncate text-sm text-muted md:block">
-          Signed in as <strong className="text-ink">{user.userName}</strong>
-        </p>
-        <IconButton
-          onClick={() =>
-            logout.mutate(undefined, { onSuccess: () => navigate('/login', { replace: true }) })
-          }
-          disabled={logout.isPending}
-          icon={LogOut}
-          label="Sign out"
-          className="ml-auto"
-        />
+      <div className="flex items-center gap-1 md:flex-col md:items-stretch md:gap-1">
+        <InstallButton />
+        <ShortcutsHelp />
+        <div className="flex items-center gap-2 md:px-2">
+          <p className="hidden min-w-0 flex-1 truncate text-sm text-muted md:block">
+            Signed in as <strong className="text-ink">{user.userName}</strong>
+          </p>
+          <IconButton
+            onClick={() =>
+              logout.mutate(undefined, { onSuccess: () => navigate('/login', { replace: true }) })
+            }
+            disabled={logout.isPending}
+            icon={LogOut}
+            label="Sign out"
+            className="ml-auto"
+          />
+        </div>
       </div>
       {logout.isError && (
         <p role="alert" className="text-sm text-danger">

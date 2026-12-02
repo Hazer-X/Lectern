@@ -23,7 +23,7 @@ export function ArticleCard({ article, ...actions }: ArticleCardProps) {
   ].filter(Boolean)
 
   return (
-    <article className="group flex items-start gap-4">
+    <article className="group flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-4">
       <div className="min-w-0 flex-1">
         <h2 className="leading-snug font-semibold break-words">
           <Link

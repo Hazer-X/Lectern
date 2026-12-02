@@ -72,6 +72,43 @@ Settings are environment variables (or `appsettings.json`).
 
 Single sign-on is enabled when `Authority` and `ClientId` are set. Register `https://<your-lectern-host>/signin-oidc` as the redirect URI at your provider. A provider account that signs in for the first time gets a new Lectern account (subject to `Auth__RegistrationEnabled`); it is never linked to an existing account by name or email.
 
+## Mobile, PWA and offline reading
+
+Lectern is an installable Progressive Web App (PWA). Once installed, articles you have opened remain readable offline, and archive, favorite and reading-progress changes made offline sync automatically when you reconnect.
+
+### HTTPS for phone access
+
+Browsers only register service workers and offer app installation over HTTPS (or `http://localhost` on the same machine). To reach your self-hosted instance from a phone:
+
+- **Tailscale (personal use, no public domain required):** install [Tailscale](https://tailscale.com) on the machine running Lectern and on your phone, then expose Lectern privately over HTTPS:
+  ```sh
+  tailscale serve --bg http://127.0.0.1:5080
+  ```
+  Open the `https://<machine>.<tailnet>.ts.net` address shown by `tailscale serve status` on your phone.
+- **Reverse proxy (own domain):** put Caddy, Nginx or Traefik in front of Lectern with TLS and forward traffic to the API port.
+
+### Installing the app
+
+- **Android (Chrome / Edge):** open your Lectern URL, sign in (tick **Keep me signed in on this device** so the session persists when the app closes), and tap **Install app** (or the browser menu's **Add to Home screen / Install app**). Once installed, **Lectern** appears in Android's system **Share** sheet so you can share any link directly from another app.
+- **Desktop (Chrome / Edge):** click **Install app** in the sidebar or the install icon in the address bar.
+- **iPhone / iPad (Safari):** open your Lectern URL in Safari, tap **Share → Add to Home Screen**.
+
+### Saving links on iPhone (iOS Shortcut)
+
+Safari on iOS does not support the Web Share Target API, so use an Apple Shortcut with a personal API token:
+
+1. Create an API token in Lectern (`POST /api/tokens`) and copy the `lec_...` value.
+2. Open the **Shortcuts** app on your iPhone and create a new shortcut named **Save to Lectern**.
+3. Open the shortcut's details (**i**) and enable **Show in Share Sheet**. Tap **Receive** at the top of the editor and choose **URLs** and **Safari web pages** only.
+4. Add action **Get Contents of URL**:
+   - **URL:** `https://<your-lectern-host>/api/articles`
+   - **Method:** `POST`
+   - **Headers:** `Authorization` = `Bearer <your-api-token>`
+   - **Request Body:** `JSON` → add Text field `url` set to **Shortcut Input**
+5. Add action **Show Notification** with text `Saved to Lectern`.
+
+You can now tap **Share → Save to Lectern** from Safari or any iOS app.
+
 ## License
 
 [GNU AGPL-3.0](LICENSE). If you run a modified version as a service for others, you must share your changes.
