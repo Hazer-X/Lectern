@@ -3,6 +3,7 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../../api/client'
 import { ErrorAlert } from '../../components/ErrorAlert'
+import { formatDate } from '../../components/formatDate'
 import { NotFoundPage } from '../../components/NotFoundPage'
 import { focusRing, iconButtonClass } from '../../components/styles'
 import { useKeyboardShortcuts } from '../../components/useKeyboardShortcuts'
@@ -201,7 +202,7 @@ function ArticleDetails({
     content?.byline,
     published ? (
       <time key="published" dateTime={published}>
-        {dateFormat.format(new Date(published))}
+        {formatDate(published)}
       </time>
     ) : null,
     summary.readingMinutes ? `${summary.readingMinutes} min read` : null,
@@ -219,8 +220,6 @@ function ArticleDetails({
     </p>
   )
 }
-
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
 
 /** Why there is nothing to read yet. Live, so the change is announced when polling updates it. */
 function NotReady({ article }: { article: ArticleSummary }) {

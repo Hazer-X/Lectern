@@ -25,6 +25,7 @@ const defaults: Record<string, Handler> = {
   'GET /api/articles': () => json(200, { items: [], nextCursor: null }),
   'GET /api/tags': () => json(200, []),
   'GET /api/imports': () => json(200, []),
+  'GET /api/tokens': () => json(200, []),
   'GET /api/settings': () => json(200, defaultSettings),
 }
 

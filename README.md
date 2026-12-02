@@ -2,6 +2,12 @@
 
 **A self-hosted read-later app.** Save articles from anywhere and read them later in a clean, distraction-free reader, on any device and even offline.
 
+![Library view with saved articles, tags and favorites](.github/screenshots/library.png)
+
+| Reader with highlights (sepia theme) | On a phone (dark theme) |
+|---|---|
+| ![Reader view of an article with two highlighted passages](.github/screenshots/reader.png) | ![The reader on a phone in dark theme](.github/screenshots/mobile-reader.png) |
+
 ## Features
 
 - Save any article with a click, a bookmarklet, or **Share → Lectern** on your phone
@@ -21,14 +27,54 @@ React · TypeScript · TanStack Query · Tailwind · ASP.NET Core · EF Core · 
 
 Requirements: Docker with Compose v2.
 
+1. Clone this repository (or download it as a ZIP from the **Code** button) and open a terminal in its folder.
+2. Create your settings file and start Lectern:
+
+   ```sh
+   cp .env.example .env            # then set strong passwords for MARIADB_ROOT_PASSWORD and MARIADB_PASSWORD
+   docker compose up -d --build
+   ```
+
+3. Put HTTPS in front of it (see below), open the address in your browser and create your account. The first account becomes the administrator.
+
+   To try Lectern on the same machine without HTTPS first, add `LECTERN_ALLOW_INSECURE_HTTP=true` to `.env`, run `docker compose up -d` again and open `http://localhost:8080`. Never use this setting on a network.
+
+Lectern binds to `127.0.0.1:8080` by default, applies database migrations automatically, and persists DataProtection keys in the `lectern-keys` volume so sessions survive restarts. After the first account, sign-ups are closed unless `LECTERN_REGISTRATION_ENABLED=true`.
+
+Put a TLS reverse proxy (Caddy, Nginx, Traefik) or `tailscale serve` in front of port `8080` and set `LECTERN_TRUST_PROXY=true` in `.env` (or, outside Compose, `ForwardedHeaders__KnownNetworks__0=...` / `ForwardedHeaders__KnownProxies__0=...`) so HTTPS and per-client IP rate limiting work accurately.
+
+The `.env` file covers the common settings:
+
+| `.env` variable | Sets | Default |
+|---|---|---|
+| `LECTERN_PORT` | Host port bound on `127.0.0.1` | `8080` |
+| `LECTERN_REGISTRATION_ENABLED` | `Auth__RegistrationEnabled` | `false` |
+| `LECTERN_ALLOW_INSECURE_HTTP` | `Auth__AllowInsecureHttp` | `false` |
+| `LECTERN_TRUST_PROXY` | `ForwardedHeaders__TrustAllProxies` | `false` |
+| `LECTERN_ALLOW_PRIVATE_NETWORKS` | `Fetcher__AllowPrivateNetworks` | `false` |
+| `SENTRY_DSN` | `Sentry__Dsn` for both services | empty (off) |
+
+For any other setting in [Configuration](#configuration), add it to the `environment:` section of the service in `docker-compose.yml`.
+
+### Updating
+
 ```sh
-cp .env.example .env            # set strong passwords for MARIADB_ROOT_PASSWORD and MARIADB_PASSWORD
+git pull
 docker compose up -d --build
 ```
 
-Lectern binds to `127.0.0.1:8080` by default, applies database migrations automatically, and persists DataProtection keys in the `lectern-keys` volume so sessions survive restarts. The first account you register becomes the administrator and closes further sign-ups unless `Auth__RegistrationEnabled=true`.
+Database migrations run automatically on startup.
 
-Put a TLS reverse proxy (Caddy, Nginx, Traefik) or `tailscale serve` in front of port `8080` and set `ForwardedHeaders__TrustAllProxies=true` (or `ForwardedHeaders__KnownNetworks__0=...` / `ForwardedHeaders__KnownProxies__0=...`) so HTTPS and per-client IP rate limiting work accurately. For local-only HTTP evaluation on `http://localhost:8080` without TLS, set `LECTERN_ALLOW_INSECURE_HTTP=true` in `.env` (never use this on a public network).
+### Backups
+
+Your data lives in the `mariadb-data` volume. To back it up and restore it:
+
+```sh
+docker compose exec -T mariadb sh -c 'mariadb-dump -ulectern -p"$MARIADB_PASSWORD" lectern' > lectern-backup.sql
+docker compose exec -T mariadb sh -c 'mariadb -ulectern -p"$MARIADB_PASSWORD" lectern' < lectern-backup.sql
+```
+
+Each user can also download their own articles, tags and highlights from **Settings → Export**.
 
 ### Using your own MariaDB server
 
@@ -117,7 +163,7 @@ Browsers only register service workers and offer app installation over HTTPS (or
 
 Safari on iOS does not support the Web Share Target API, so use an Apple Shortcut with a personal API token:
 
-1. Create an API token in Lectern (`POST /api/tokens`) and copy the `lec_...` value.
+1. In Lectern, open **Settings → API tokens**, create a token named e.g. "iPhone Shortcut" and copy the `lec_...` value (it is shown only once).
 2. Open the **Shortcuts** app on your iPhone and create a new shortcut named **Save to Lectern**.
 3. Open the shortcut's details (**i**) and enable **Show in Share Sheet**. Tap **Receive** at the top of the editor and choose **URLs** and **Safari web pages** only.
 4. Add action **Get Contents of URL**:
