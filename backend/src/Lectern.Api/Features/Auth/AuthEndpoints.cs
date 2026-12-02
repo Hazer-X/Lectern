@@ -68,7 +68,10 @@ public static class AuthEndpoints
     {
         var password = request.Password ?? string.Empty;
         var user = string.IsNullOrWhiteSpace(request.UserName) ? null : await users.FindByNameAsync(request.UserName.Trim());
-        if (user is null)
+
+        // Single-sign-on accounts have no password. Answering like an unknown user keeps the timing the same and
+        // stops password guesses from locking them out of single sign-on.
+        if (user?.PasswordHash is null)
         {
             users.PasswordHasher.VerifyHashedPassword(new AppUser(), DummyPasswordHash, password);
             return InvalidLogin();

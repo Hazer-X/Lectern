@@ -1,6 +1,12 @@
 import { describe, expect, test, vi } from 'vitest'
 import { fakeApi, json } from '../test/fakeApi'
-import { ApiError, api, errorMessage, resetAntiforgeryToken } from './client'
+import {
+  ApiError,
+  antiforgeryProblemType,
+  api,
+  errorMessage,
+  resetAntiforgeryToken,
+} from './client'
 
 describe('api', () => {
   test('fetches the anti-forgery token once and sends it on every state-changing call', async () => {
@@ -23,6 +29,42 @@ describe('api', () => {
     await api('/api/things', { method: 'POST' })
 
     expect(calls.filter((c) => c.path === '/api/auth/antiforgery')).toHaveLength(2)
+  })
+
+  test('a rejected anti-forgery token is replaced and the call retried once', async () => {
+    let tokens = 0
+    const { calls } = fakeApi({
+      'GET /api/auth/antiforgery': () => json(200, { token: `token-${++tokens}` }),
+      'POST /api/things': (call) =>
+        call.headers['X-XSRF-TOKEN'] === 'token-2'
+          ? json(200, { ok: true })
+          : json(400, { title: 'Bad token', type: antiforgeryProblemType }),
+    })
+
+    await expect(api('/api/things', { method: 'POST' })).resolves.toEqual({ ok: true })
+
+    expect(calls.filter((c) => c.path === '/api/things')).toHaveLength(2)
+  })
+
+  test('does not retry more than once', async () => {
+    const { calls } = fakeApi({
+      'POST /api/things': () => json(400, { title: 'Bad token', type: antiforgeryProblemType }),
+    })
+
+    const error: unknown = await api('/api/things', { method: 'POST' }).catch((e: unknown) => e)
+
+    expect(error).toMatchObject({ status: 400, type: antiforgeryProblemType })
+    expect(calls.filter((c) => c.path === '/api/things')).toHaveLength(2)
+  })
+
+  test('other 400 answers are not retried', async () => {
+    const { calls } = fakeApi({
+      'POST /api/things': () => json(400, { title: 'Invalid', errors: { a: ['Wrong.'] } }),
+    })
+
+    await api('/api/things', { method: 'POST' }).catch(() => undefined)
+
+    expect(calls.filter((c) => c.path === '/api/things')).toHaveLength(1)
   })
 
   test('GET calls carry no anti-forgery header', async () => {

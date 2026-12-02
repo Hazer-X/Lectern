@@ -1,4 +1,5 @@
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router'
+import { errorMessage } from '../../api/client'
 import { AppShell } from '../../components/AppShell'
 import { useLogout, useMe, type User } from './api'
 
@@ -51,6 +52,11 @@ function UserMenu({ user }: { user: User }) {
       >
         Sign out
       </button>
+      {logout.isError && (
+        <p role="alert" className="text-red-800">
+          Sign-out failed. {errorMessage(logout.error)}
+        </p>
+      )}
     </div>
   )
 }

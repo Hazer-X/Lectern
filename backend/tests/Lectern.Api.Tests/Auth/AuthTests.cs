@@ -157,6 +157,8 @@ public sealed class AuthTests(MariaDbFixture database)
 
         var login = await client.PostWithoutAntiforgeryAsync("/api/auth/login", new AuthEndpoints.LoginRequest("alice", Password, false));
         Assert.Equal(HttpStatusCode.BadRequest, login.StatusCode);
+        var problem = await login.Content.ReadFromJsonAsync<ProblemDetails>(TestContext.Current.CancellationToken);
+        Assert.Equal(AntiforgeryValidationMiddleware.ProblemType, problem?.Type);
 
         await client.LoginAsync("alice", Password);
         var logout = await client.PostWithoutAntiforgeryAsync("/api/auth/logout");

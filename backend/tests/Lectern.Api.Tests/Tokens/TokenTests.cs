@@ -50,6 +50,30 @@ public sealed class TokenTests(MariaDbFixture database)
     }
 
     [Fact]
+    public async Task LastUsedAt_IsWrittenAtMostOnceAMinute()
+    {
+        await using var api = await LecternApiFactory.StartAsync(database);
+        using var alice = await api.CreateSignedInClientAsync("alice");
+        var created = await CreateTokenAsync(alice, "phone");
+        using var script = api.CreateApiClient();
+        await using var db = MariaDbFixture.CreateContext(api.ConnectionString, userId: null);
+        var tokens = db.ApiTokens.IgnoreQueryFilters().AsNoTracking();
+
+        await script.PostWithoutAntiforgeryAsync("/api/articles", new { url = "https://example.com/1" }, created.Token);
+        var first = (await tokens.SingleAsync(Ct)).LastUsedAt;
+        await script.PostWithoutAntiforgeryAsync("/api/articles", new { url = "https://example.com/2" }, created.Token);
+        var second = (await tokens.SingleAsync(Ct)).LastUsedAt;
+
+        var longAgo = first!.Value.AddMinutes(-5);
+        await db.ApiTokens.IgnoreQueryFilters().ExecuteUpdateAsync(t => t.SetProperty(x => x.LastUsedAt, longAgo), Ct);
+        await script.PostWithoutAntiforgeryAsync("/api/articles", new { url = "https://example.com/3" }, created.Token);
+        var third = (await tokens.SingleAsync(Ct)).LastUsedAt;
+
+        Assert.Equal(first, second);
+        Assert.True(third > longAgo, "A stale LastUsedAt is refreshed.");
+    }
+
+    [Fact]
     public async Task RevokedOrUnknownToken_CannotSave()
     {
         await using var api = await LecternApiFactory.StartAsync(database);

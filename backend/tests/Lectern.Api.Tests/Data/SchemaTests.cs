@@ -1,4 +1,5 @@
 using Lectern.Api.Data;
+using Lectern.Api.Features.Articles;
 using Microsoft.EntityFrameworkCore;
 
 namespace Lectern.Api.Tests.Data;
@@ -20,6 +21,24 @@ public sealed class SchemaTests(MariaDbFixture database)
         await using var db = database.CreateContext(userId: null);
 
         Assert.False(db.Database.HasPendingModelChanges(), "Run 'dotnet ef migrations add <Name>' for the model changes.");
+    }
+
+    [Fact]
+    public async Task ArticleContent_StoresLongSearchText()
+    {
+        var userId = await TestData.CreateUserAsync(database);
+        await using var db = database.CreateContext(userId);
+        var article = TestData.NewArticle(userId, "https://example.com/long");
+        db.Articles.Add(article);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var searchText = new string('a', 100_000);
+        db.ArticleContents.Add(new ArticleContent { UserId = userId, ArticleId = article.Id, Html = "<p>a</p>", SearchText = searchText });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await using var reader = database.CreateContext(userId);
+        var stored = await reader.ArticleContents.Where(c => c.ArticleId == article.Id).Select(c => c.SearchText).SingleAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(searchText.Length, stored.Length);
     }
 
     [Fact]

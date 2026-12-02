@@ -16,6 +16,10 @@ public sealed class UrlNormalizerTests
     [InlineData("  https://example.com/post  ", "https://example.com/post")]
     [InlineData("example.com/post", "https://example.com/post")]
     [InlineData("https://bücher.example/regal", "https://xn--bcher-kva.example/regal")]
+    [InlineData("example.com/share?url=https://other.example/post", "https://example.com/share?url=https://other.example/post")]
+    [InlineData("https://example.com/?100%=ok", "https://example.com/?100%25=ok")]
+    [InlineData("https://example.com/?a%2=1&utm_source=x", "https://example.com/?a%252=1")]
+    [InlineData("https://example.com/?%zz&b=2", "https://example.com/?%25zz&b=2")]
     public void Normalizes(string input, string expected)
     {
         Assert.Equal(expected, UrlNormalizer.Normalize(input)?.AbsoluteUri);

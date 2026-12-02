@@ -4,19 +4,25 @@ export class ApiError extends Error {
   readonly title: string
   /** Validation messages by field, when the Api returned a validation problem. */
   readonly errors: Record<string, string[]>
+  /** The ProblemDetails `type`, when the Api sent one. */
+  readonly type: string | undefined
 
-  constructor(status: number, title: string, errors: Record<string, string[]> = {}) {
+  constructor(status: number, title: string, errors: Record<string, string[]> = {}, type?: string) {
     super(title)
     this.name = 'ApiError'
     this.status = status
     this.title = title
     this.errors = errors
+    this.type = type
   }
 }
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 export const antiforgeryHeader = 'X-XSRF-TOKEN'
+
+/** ProblemDetails type the Api uses when it rejects the anti-forgery token. */
+export const antiforgeryProblemType = 'urn:lectern:problem:antiforgery'
 
 // The anti-forgery token is tied to the signed-in user, so auth changes must call resetAntiforgeryToken().
 let antiforgeryToken: Promise<string> | null = null
@@ -36,14 +42,30 @@ function getAntiforgeryToken(): Promise<string> {
   return antiforgeryToken
 }
 
+interface RequestOptions {
+  method?: Method
+  body?: unknown
+}
+
 /**
  * Calls the Api on the same origin (cookies included). State-changing calls carry the anti-forgery header.
  * Throws ApiError for non-2xx responses.
  */
-export async function api<T>(
-  path: string,
-  options: { method?: Method; body?: unknown } = {},
-): Promise<T> {
+export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  try {
+    return await send<T>(path, options)
+  } catch (error) {
+    // The cached token goes stale when the session ends elsewhere (expiry, another tab, a server restart).
+    // Fetch a fresh one and try once more.
+    if (error instanceof ApiError && error.type === antiforgeryProblemType) {
+      resetAntiforgeryToken()
+      return send<T>(path, options)
+    }
+    throw error
+  }
+}
+
+async function send<T>(path: string, options: RequestOptions): Promise<T> {
   const method = options.method ?? 'GET'
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (options.body !== undefined) headers['Content-Type'] = 'application/json'
@@ -62,9 +84,15 @@ export async function api<T>(
 async function toApiError(response: Response): Promise<ApiError> {
   const problem = (await response.json().catch(() => ({}))) as {
     title?: string
+    type?: string
     errors?: Record<string, string[]>
   }
-  return new ApiError(response.status, problem.title ?? response.statusText, problem.errors)
+  return new ApiError(
+    response.status,
+    problem.title ?? response.statusText,
+    problem.errors,
+    problem.type,
+  )
 }
 
 /** A sentence to show the user for any error thrown by api(), or a message the page already has. */

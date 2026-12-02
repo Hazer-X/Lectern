@@ -101,6 +101,8 @@ internal sealed class ArticleContentConfiguration : IEntityTypeConfiguration<Art
     public void Configure(EntityTypeBuilder<ArticleContent> builder)
     {
         builder.HasKey(c => c.ArticleId);
+        // Without an explicit type, an indexed string column maps to varchar(255).
+        builder.Property(c => c.SearchText).HasColumnType("longtext");
         builder.HasIndex(c => c.SearchText).IsFullText();
 
         builder.HasOne(c => c.Article)

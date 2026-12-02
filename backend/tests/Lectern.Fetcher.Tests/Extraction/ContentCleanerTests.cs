@@ -13,6 +13,15 @@ public sealed class ContentCleanerTests
     [InlineData("<img src=\"data:image/gif;base64,R0lGOD\" data-srcset=\"/1x.jpg 1x, /2x.jpg 2x\">", "https://site.example/2x.jpg")]
     [InlineData("<img src=\"//cdn.example/p.jpg\">", "https://cdn.example/p.jpg")]
     [InlineData("<img src=\"/real.jpg\" srcset=\"/other.jpg 2x\">", "https://site.example/real.jpg")]
+    // Commas inside CDN URLs belong to the URL, not the srcset list.
+    [InlineData(
+        "<img srcset=\"https://cdn.example/fetch/w_424,c_limit,f_auto/a.jpg 424w, https://cdn.example/fetch/w_848,c_limit,f_auto/a.jpg 848w\">",
+        "https://cdn.example/fetch/w_848,c_limit,f_auto/a.jpg")]
+    [InlineData("<img srcset=\"/a.jpg, /b.jpg 2x\">", "https://site.example/b.jpg")]
+    [InlineData("<img srcset=\"/only.jpg\">", "https://site.example/only.jpg")]
+    // An unusable lazy source falls back to the next candidate instead of dropping the image.
+    [InlineData("<img data-src=\"data:image/gif;base64,R0lGOD\" src=\"/real.jpg\">", "https://site.example/real.jpg")]
+    [InlineData("<img data-src=\"javascript:x\" srcset=\"/s.jpg 1x\">", "https://site.example/s.jpg")]
     public void Images_GetARealAbsoluteSource(string image, string expectedSource)
     {
         Assert.Contains($"src=\"{expectedSource}\"", ContentCleaner.Clean($"<p>{image}</p>", PageUrl), StringComparison.Ordinal);
@@ -22,6 +31,8 @@ public sealed class ContentCleanerTests
     [InlineData("<img src=\"data:image/gif;base64,R0lGOD\">")]
     [InlineData("<img>")]
     [InlineData("<img src=\"javascript:alert(1)\">")]
+    [InlineData("<img srcset=\"\">")]
+    [InlineData("<img srcset=\" , \">")]
     public void ImagesWithoutAUsableSource_AreRemoved(string image)
     {
         Assert.DoesNotContain("<img", ContentCleaner.Clean($"<p>Text {image}</p>", PageUrl), StringComparison.Ordinal);

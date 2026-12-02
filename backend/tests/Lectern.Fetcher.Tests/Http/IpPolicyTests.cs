@@ -36,6 +36,12 @@ public sealed class IpPolicyTests
     [InlineData("fc00::1")]
     [InlineData("fd12:3456::1")]
     [InlineData("ff02::1")]
+    [InlineData("fec0::1")]
+    // Benchmarking, Teredo, local-use NAT64
+    [InlineData("198.18.0.1")]
+    [InlineData("198.19.255.255")]
+    [InlineData("2001:0:4136:e378:8000:63bf:3fff:fdd2")]
+    [InlineData("64:ff9b:1::a00:1")]
     // IPv4 hidden in IPv6: mapped, compatible, NAT64 and 6to4 forms
     [InlineData("::ffff:127.0.0.1")]
     [InlineData("::ffff:10.0.0.1")]
@@ -59,6 +65,8 @@ public sealed class IpPolicyTests
     [InlineData("100.128.0.0")]
     [InlineData("192.169.0.1")]
     [InlineData("2606:4700:4700::1111")]
+    [InlineData("2001:4860:4860::8888")]
+    [InlineData("198.20.0.1")]
     [InlineData("::ffff:8.8.8.8")]
     [InlineData("64:ff9b::808:808")]
     public void AllowsPublicAddresses(string address)
@@ -72,6 +80,8 @@ public sealed class IpPolicyTests
     [InlineData("100.100.1.1", false)]
     [InlineData("fd00::1", false)]
     [InlineData("::ffff:192.168.1.10", false)]
+    [InlineData("fec0::1", false)]
+    [InlineData("2001:0:4136:e378:8000:63bf:3fff:fdd2", true)]
     [InlineData("127.0.0.1", true)]
     [InlineData("169.254.169.254", true)]
     [InlineData("::1", true)]

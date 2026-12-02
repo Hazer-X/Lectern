@@ -44,20 +44,20 @@ public static partial class ArticleExtractor
         }
 
         var html = ArticleSanitizer.Sanitize(ContentCleaner.Clean(article.Content, pageUrl), pageUrl);
-        var text = PlainText(html);
+        var text = PlainText.FromHtml(html);
         if (text.Length == 0)
         {
             return new ExtractionResult.Unextractable("The article has no text.");
         }
 
-        var wordCount = Whitespace().Split(text).Length;
+        var wordCount = PlainText.CountWords(text);
         return new ExtractionResult.Extracted(new ExtractedArticle(
-            Title: Limit(article.Title, 512),
-            Byline: Limit(BylinePrefix().Replace(article.Byline ?? article.Author ?? string.Empty, string.Empty), 256),
-            SiteName: Limit(article.SiteName, 256),
-            Excerpt: Limit(article.Excerpt, 1024),
+            Title: PlainText.Limit(article.Title, 512),
+            Byline: PlainText.Limit(BylinePrefix().Replace(article.Byline ?? article.Author ?? string.Empty, string.Empty), 256),
+            SiteName: PlainText.Limit(article.SiteName, 256),
+            Excerpt: PlainText.Limit(article.Excerpt, 1024),
             LeadImageUrl: PageUrls.Http(article.FeaturedImage, pageUrl),
-            Language: Limit(article.Language, 16),
+            Language: PlainText.Limit(article.Language, 16),
             PublishedAt: article.PublicationDate is { } published ? AsUtc(published) : null,
             CanonicalUrl: canonicalUrl,
             Html: html,
@@ -66,24 +66,8 @@ public static partial class ArticleExtractor
             ReadingMinutes: Math.Max(1, (int)Math.Round(wordCount / (double)WordsPerMinute))));
     }
 
-    private static string PlainText(string html)
-    {
-        using var document = HtmlFragment.Parse(html);
-        return Whitespace().Replace(document.Body!.TextContent, " ").Trim();
-    }
-
-    /// <summary>Metadata is shown as plain text: whitespace collapsed and cut to the database column length.</summary>
-    private static string? Limit(string? value, int maxLength)
-    {
-        var text = value is null ? string.Empty : Whitespace().Replace(value, " ").Trim();
-        return text.Length == 0 ? null : text[..Math.Min(text.Length, maxLength)];
-    }
-
     private static DateTimeOffset AsUtc(DateTime value) =>
         new(value.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(value, DateTimeKind.Utc) : value.ToUniversalTime());
-
-    [GeneratedRegex(@"\s+")]
-    private static partial Regex Whitespace();
 
     /// <summary>"By Jane Doe" / "by: Jane Doe" → "Jane Doe".</summary>
     [GeneratedRegex(@"^\s*by\b\s*:?\s*", RegexOptions.IgnoreCase)]

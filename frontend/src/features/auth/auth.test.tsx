@@ -91,6 +91,18 @@ describe('signing in', () => {
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/login')
   })
+
+  test('a failed sign-out is reported', async () => {
+    fakeApi({
+      ...authServer({ signedIn: true }),
+      'POST /api/auth/logout': () => json(500, { title: 'Server error' }),
+    })
+    renderApp('/')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sign-out failed. Server error')
+  })
 })
 
 describe('single sign-on', () => {
@@ -145,6 +157,7 @@ describe('registering', () => {
     await waitFor(() =>
       expect(screen.getByText(/Registration is closed on this server/)).toBeInTheDocument(),
     )
+    expect(screen.getByRole('button', { name: 'Create account' })).toBeDisabled()
   })
 
   test('shows the password rules from the server', async () => {

@@ -97,5 +97,8 @@ public static class OidcEndpoints
         return candidate;
     }
 
-    private static IResult LoginError(string code) => Results.LocalRedirect($"/login?error={code}");
+    /// <summary>The sign-in page, showing the message for <paramref name="code"/>.</summary>
+    public static string LoginErrorPath(string code) => $"/login?error={code}";
+
+    private static IResult LoginError(string code) => Results.LocalRedirect(LoginErrorPath(code));
 }

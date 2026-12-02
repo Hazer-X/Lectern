@@ -45,8 +45,9 @@ function useSignIn(path: string) {
       api<User>(path, { method: 'POST', body }),
     onSuccess: (user) => {
       resetAntiforgeryToken()
+      // A previous session may have expired without a logout; nothing cached for it may leak into this one.
+      queryClient.clear()
       queryClient.setQueryData(meKey, user)
-      void queryClient.invalidateQueries({ queryKey: optionsKey })
     },
   })
 }

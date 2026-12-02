@@ -15,11 +15,14 @@ public sealed class AntiforgeryValidationMiddleware(RequestDelegate next, IAntif
 {
     public const string HeaderName = "X-XSRF-TOKEN";
 
+    /// <summary>ProblemDetails type of the rejection; the client fetches a fresh token and retries once when it sees it.</summary>
+    public const string ProblemType = "urn:lectern:problem:antiforgery";
+
     public async Task InvokeAsync(HttpContext context)
     {
         if (RequiresValidation(context) && !await antiforgery.IsRequestValidAsync(context))
         {
-            await Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Missing or invalid anti-forgery token.")
+            await Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Missing or invalid anti-forgery token.", type: ProblemType)
                 .ExecuteAsync(context);
             return;
         }

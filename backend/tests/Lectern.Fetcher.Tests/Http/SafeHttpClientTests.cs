@@ -128,6 +128,18 @@ public sealed class SafeHttpClientTests(TestSite site) : IClassFixture<TestSite>
     }
 
     [Fact]
+    public async Task ConnectionDroppedMidBody_IsUnreachable()
+    {
+        AssertFailure(FetchErrorCode.Unreachable, await FetchAsync("http://public.test/cut-off"));
+    }
+
+    [Fact]
+    public async Task RedirectWithAMalformedLocation_IsAnHttpError()
+    {
+        AssertFailure(FetchErrorCode.HttpError, await FetchAsync("http://public.test/bad-location"));
+    }
+
+    [Fact]
     public async Task AllowPrivateNetworks_LetsPrivateHostsThrough()
     {
         var result = await FetchAsync("http://private.test/article", new FetcherOptions { AllowPrivateNetworks = true });

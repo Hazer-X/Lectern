@@ -59,6 +59,20 @@ public sealed class TestSite : IAsyncLifetime
             context.Response.Headers.ContentEncoding = "zstd";
             return Results.Bytes(ArticleBytes, Html);
         });
+        _app.MapGet("/cut-off", async (HttpContext context) =>
+        {
+            // Promises more than it sends, then drops the connection mid-body.
+            context.Response.ContentType = Html;
+            context.Response.ContentLength = 10_000;
+            await context.Response.Body.WriteAsync(ArticleBytes, context.RequestAborted);
+            await context.Response.Body.FlushAsync(context.RequestAborted);
+            context.Abort();
+        });
+        _app.MapGet("/bad-location", (HttpContext context) =>
+        {
+            context.Response.StatusCode = StatusCodes.Status302Found;
+            context.Response.Headers.Location = "http://[not-an-address";
+        });
         _app.MapGet("/slow", async (HttpContext context) =>
         {
             await Task.Delay(TimeSpan.FromSeconds(30), context.RequestAborted);

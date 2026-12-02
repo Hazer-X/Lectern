@@ -81,6 +81,13 @@ public static class AuthSetup
                 options.Scope.Add("email");
                 options.GetClaimsFromUserInfoEndpoint = true;
                 options.SaveTokens = false;
+                // A cancelled sign-in, an expired correlation cookie or a bad provider answer would otherwise be a 500.
+                options.Events.OnRemoteFailure = context =>
+                {
+                    context.Response.Redirect(OidcEndpoints.LoginErrorPath("sso-failed"));
+                    context.HandleResponse();
+                    return Task.CompletedTask;
+                };
             });
         }
 

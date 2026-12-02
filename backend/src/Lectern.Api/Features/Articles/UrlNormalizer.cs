@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Lectern.Api.Features.Articles;
 
@@ -7,7 +8,7 @@ namespace Lectern.Api.Features.Articles;
 /// Turns a pasted link into the canonical form used to detect duplicates: http(s) only, lowercase host, no fragment,
 /// no default port and no tracking parameters. Path and the remaining query keep their case and order.
 /// </summary>
-public static class UrlNormalizer
+public static partial class UrlNormalizer
 {
     public const int MaxLength = 2048;
 
@@ -24,10 +25,10 @@ public static class UrlNormalizer
             return null;
         }
 
-        // "example.com/post" (no scheme) is common when pasting; anything with a scheme is taken as written.
+        // "example.com/post" (no scheme) is common when pasting; anything starting with a scheme is taken as written.
+        // Only a leading scheme counts: "example.com/share?u=https://other.example" has none.
         var text = input.Trim();
-        var hasScheme = text.Contains("://", StringComparison.Ordinal);
-        if (!Uri.TryCreate(hasScheme ? text : $"https://{text}", UriKind.Absolute, out var url))
+        if (!Uri.TryCreate(LeadingScheme().IsMatch(text) ? text : $"https://{text}", UriKind.Absolute, out var url))
         {
             return null;
         }
@@ -67,4 +68,7 @@ public static class UrlNormalizer
             });
         return string.Join('&', kept);
     }
+
+    [GeneratedRegex("^[a-zA-Z][a-zA-Z0-9+.-]*://")]
+    private static partial Regex LeadingScheme();
 }

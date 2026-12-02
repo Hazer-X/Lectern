@@ -13,6 +13,8 @@ interface CredentialsFormProps {
   minPasswordLength?: number
   error: unknown
   pending: boolean
+  /** Turns the submit button off, e.g. while registration is closed. */
+  submitDisabled?: boolean
   onSubmit: (credentials: Credentials, form: FormData) => void
   extraFields?: ReactNode
   footer?: ReactNode
@@ -55,7 +57,7 @@ export function CredentialsForm(props: CredentialsFormProps) {
           {props.extraFields}
           <button
             type="submit"
-            disabled={props.pending}
+            disabled={props.pending || props.submitDisabled}
             className="rounded bg-slate-900 px-4 py-2 font-medium text-white focus:outline-2 focus:outline-offset-2 focus:outline-slate-900 disabled:opacity-60"
           >
             {props.pending ? props.pendingLabel : props.submitLabel}

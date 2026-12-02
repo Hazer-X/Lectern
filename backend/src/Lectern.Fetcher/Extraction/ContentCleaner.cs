@@ -25,7 +25,7 @@ public static class ContentCleaner
 
         foreach (var image in body.QuerySelectorAll("img").ToArray())
         {
-            if (PageUrls.Http(ImageSource(image), pageUrl) is { } source)
+            if (ImageSource(image, pageUrl) is { } source)
             {
                 image.SetAttribute("src", source);
             }
@@ -51,30 +51,76 @@ public static class ContentCleaner
         return body.InnerHtml;
     }
 
-    /// <summary>Lazy-loading attribute, then a real src, then the widest srcset candidate.</summary>
-    private static string? ImageSource(IElement image)
+    /// <summary>The first candidate that is a usable absolute http(s) URL, or null.</summary>
+    private static string? ImageSource(IElement image, Uri pageUrl) =>
+        SourceCandidates(image).Select(candidate => PageUrls.Http(candidate, pageUrl)).FirstOrDefault(url => url is not null);
+
+    /// <summary>In order of preference: lazy-loading attributes, a real src, then the widest srcset candidate.</summary>
+    private static IEnumerable<string?> SourceCandidates(IElement image)
     {
-        var lazy = LazySourceAttributes.Select(image.GetAttribute).FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
-        if (lazy is not null)
+        foreach (var attribute in LazySourceAttributes)
         {
-            return lazy;
+            yield return image.GetAttribute(attribute);
         }
 
-        var src = image.GetAttribute("src");
-        if (!string.IsNullOrWhiteSpace(src) && !src.TrimStart().StartsWith("data:", StringComparison.OrdinalIgnoreCase))
-        {
-            return src;
-        }
+        yield return image.GetAttribute("src");
 
-        return SrcsetAttributes.Select(image.GetAttribute).Select(LargestCandidate).FirstOrDefault(value => value is not null);
+        foreach (var attribute in SrcsetAttributes)
+        {
+            yield return LargestCandidate(image.GetAttribute(attribute));
+        }
     }
 
     /// <summary>"a.jpg 480w, b.jpg 1200w" → "b.jpg"; "a.jpg 1x, b.jpg 2x" → "b.jpg".</summary>
     private static string? LargestCandidate(string? srcset) =>
-        srcset?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(candidate => candidate.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-            .Where(parts => parts.Length > 0)
-            .MaxBy(parts => parts.Length > 1 && double.TryParse(parts[1].TrimEnd('w', 'x'), NumberStyles.Float, CultureInfo.InvariantCulture, out var size) ? size : 1)?[0];
+        srcset is null ? null : ParseSrcset(srcset).OrderByDescending(candidate => candidate.Size).Select(candidate => candidate.Url).FirstOrDefault();
+
+    /// <summary>
+    /// Follows the HTML srcset rules: a URL runs until whitespace, so commas inside it (common in CDN URLs such as
+    /// "/fetch/w_424,c_limit/x.jpg") are kept; its descriptor runs until the next comma.
+    /// </summary>
+    private static IEnumerable<(string Url, double Size)> ParseSrcset(string srcset)
+    {
+        var position = 0;
+        while (position < srcset.Length)
+        {
+            while (position < srcset.Length && (char.IsWhiteSpace(srcset[position]) || srcset[position] == ','))
+            {
+                position++;
+            }
+
+            var urlStart = position;
+            while (position < srcset.Length && !char.IsWhiteSpace(srcset[position]))
+            {
+                position++;
+            }
+
+            var url = srcset[urlStart..position];
+            string descriptor;
+            if (url.EndsWith(','))
+            {
+                // "a.jpg, b.jpg 2x": a candidate without a descriptor.
+                url = url.TrimEnd(',');
+                descriptor = string.Empty;
+            }
+            else
+            {
+                var descriptorStart = position;
+                while (position < srcset.Length && srcset[position] != ',')
+                {
+                    position++;
+                }
+
+                descriptor = srcset[descriptorStart..position].Trim();
+            }
+
+            if (url.Length > 0)
+            {
+                var size = double.TryParse(descriptor.TrimEnd('w', 'x'), NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) ? parsed : 1;
+                yield return (url, size);
+            }
+        }
+    }
 
     /// <summary>Innermost first, so a wrapper that only held empty elements goes too.</summary>
     private static void RemoveEmptyElements(IElement root)

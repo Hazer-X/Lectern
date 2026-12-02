@@ -15,11 +15,15 @@ public sealed class ApiTokenAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,
     UrlEncoder encoder,
-    LecternDbContext db)
+    LecternDbContext db,
+    TimeProvider clock)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     public const string SchemeName = "ApiToken";
     private const string BearerPrefix = "Bearer ";
+
+    /// <summary>LastUsedAt is informational, so a burst of saves writes it once rather than on every request.</summary>
+    private static readonly TimeSpan LastUsedPrecision = TimeSpan.FromMinutes(1);
 
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
@@ -39,7 +43,11 @@ public sealed class ApiTokenAuthenticationHandler(
             return AuthenticateResult.Fail("Invalid API token.");
         }
 
-        await tokens.ExecuteUpdateAsync(t => t.SetProperty(x => x.LastUsedAt, DateTimeOffset.UtcNow), Context.RequestAborted);
+        var now = clock.GetUtcNow();
+        var staleBefore = now - LastUsedPrecision;
+        await tokens
+            .Where(t => t.LastUsedAt == null || t.LastUsedAt < staleBefore)
+            .ExecuteUpdateAsync(t => t.SetProperty(x => x.LastUsedAt, now), Context.RequestAborted);
 
         var identity = new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, token.UserId.ToString())], SchemeName);
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName));

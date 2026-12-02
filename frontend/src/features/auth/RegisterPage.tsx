@@ -22,8 +22,9 @@ export function RegisterPage() {
       passwordAutoComplete="new-password"
       minPasswordLength={minPasswordLength}
       passwordHint={`At least ${minPasswordLength} characters. A few random words work well.`}
-      error={closed ? null : register.error}
+      error={register.error}
       pending={register.isPending}
+      submitDisabled={closed}
       onSubmit={(credentials) =>
         register.mutate(credentials, { onSuccess: () => navigate('/', { replace: true }) })
       }

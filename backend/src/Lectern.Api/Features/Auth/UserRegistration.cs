@@ -53,14 +53,10 @@ public sealed class UserRegistration(
                 return new RegistrationResult.Invalid(credential.Errors);
             }
 
-            if (isFirstUser)
+            // Leaving without a commit rolls the whole registration back.
+            if (isFirstUser && await MakeAdminAsync(user) is { Succeeded: false } adminResult)
             {
-                if (!await roles.RoleExistsAsync(AuthSetup.AdminRole))
-                {
-                    await roles.CreateAsync(new IdentityRole<Guid>(AuthSetup.AdminRole));
-                }
-
-                await users.AddToRoleAsync(user, AuthSetup.AdminRole);
+                return new RegistrationResult.Invalid(adminResult.Errors);
             }
 
             await transaction.CommitAsync(cancellationToken);
@@ -70,5 +66,16 @@ public sealed class UserRegistration(
         {
             RegistrationLock.Release();
         }
+    }
+
+    private async Task<IdentityResult> MakeAdminAsync(AppUser user)
+    {
+        if (!await roles.RoleExistsAsync(AuthSetup.AdminRole)
+            && await roles.CreateAsync(new IdentityRole<Guid>(AuthSetup.AdminRole)) is { Succeeded: false } roleResult)
+        {
+            return roleResult;
+        }
+
+        return await users.AddToRoleAsync(user, AuthSetup.AdminRole);
     }
 }

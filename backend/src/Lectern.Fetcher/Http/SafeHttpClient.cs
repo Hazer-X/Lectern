@@ -66,6 +66,11 @@ public sealed class SafeHttpClient : IDisposable
         {
             return Fail(FetchErrorCode.UnsupportedType, $"The compressed response is corrupt: {error.Message}");
         }
+        catch (IOException error)
+        {
+            // A connection dropped while the body was being read (HttpIOException is an IOException).
+            return Fail(FetchErrorCode.Unreachable, error.Message);
+        }
         finally
         {
             _concurrency.Release();
@@ -97,12 +102,12 @@ public sealed class SafeHttpClient : IDisposable
                     return Fail(FetchErrorCode.TooManyRedirects, $"More than {_options.MaxRedirects} redirects.");
                 }
 
-                if (response.Headers.Location is not { } location)
+                if (response.Headers.Location is not { } location || !Uri.TryCreate(current, location, out var next))
                 {
-                    return Fail(FetchErrorCode.HttpError, "A redirect without a Location header.");
+                    return Fail(FetchErrorCode.HttpError, "A redirect without a usable Location header.");
                 }
 
-                current = new Uri(current, location);
+                current = next;
                 continue;
             }
 

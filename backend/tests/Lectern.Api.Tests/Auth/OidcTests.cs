@@ -140,6 +140,41 @@ public sealed class OidcTests(MariaDbFixture database)
         Assert.Equal("/login?error=sso-failed", complete.Headers.Location?.ToString());
     }
 
+    [Fact]
+    public async Task PasswordGuesses_DoNotLockASingleSignOnUserOut()
+    {
+        await using var api = await LecternApiFactory.StartAsync(database, OidcSettings());
+        using var ssoClient = api.CreateApiClient();
+        await CompleteAsync(ssoClient, sub: "provider-1", name: "alice");
+        using var attacker = api.CreateApiClient();
+
+        for (var attempt = 0; attempt < 6; attempt++)
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, (await attacker.LoginAsync("alice", "guess " + attempt)).StatusCode);
+        }
+
+        using var later = api.CreateApiClient();
+        var complete = await CompleteAsync(later, sub: "provider-1", name: "alice");
+        Assert.Equal("/", complete.Headers.Location?.ToString());
+        Assert.Equal(HttpStatusCode.OK, (await later.GetAsync("/api/auth/me")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("/signin-oidc?error=access_denied&state=not-ours")]
+    [InlineData("/signin-oidc?code=abc&state=not-ours")]
+    public async Task ProviderCallbackThatFails_RedirectsToLoginInsteadOfAnError(string callback)
+    {
+        await using var api = await LecternApiFactory.StartAsync(database, OidcSettings(), services =>
+            services.Configure<OpenIdConnectOptions>(OidcEndpoints.Scheme, options =>
+                options.Configuration = new OpenIdConnectConfiguration { Issuer = "https://sso.example", AuthorizationEndpoint = AuthorizationEndpoint }));
+        using var client = api.CreateApiClient();
+
+        var response = await client.GetAsync(callback);
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal("/login?error=sso-failed", response.Headers.Location?.ToString());
+    }
+
     /// <summary>Simulates the provider round-trip, then calls the real completion endpoint.</summary>
     private static async Task<HttpResponseMessage> CompleteAsync(ApiClient client, string sub, string name, string returnTo = "/")
     {
