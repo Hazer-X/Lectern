@@ -2,6 +2,15 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Lectern.Api.Data;
 
+/// <summary>Database startup settings ("Database" section).</summary>
+public sealed class DatabaseOptions
+{
+    public const string Section = "Database";
+
+    /// <summary>Apply pending EF Core migrations during startup (opt-in; off by default).</summary>
+    public bool MigrateOnStartup { get; set; }
+}
+
 public static class DatabaseSetup
 {
     public const string ConnectionStringName = "Lectern";
@@ -17,4 +26,17 @@ public static class DatabaseSetup
     /// <summary>The one place the database provider is configured; tests use it too.</summary>
     public static void UseMariaDb(DbContextOptionsBuilder options, string connectionString) =>
         options.UseMySql(connectionString, ServerVersion);
+
+    public static async Task ApplyStartupMigrationsAsync(this WebApplication app)
+    {
+        var options = app.Configuration.GetSection(DatabaseOptions.Section).Get<DatabaseOptions>();
+        if (options?.MigrateOnStartup != true)
+        {
+            return;
+        }
+
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<LecternDbContext>();
+        await db.Database.MigrateAsync();
+    }
 }

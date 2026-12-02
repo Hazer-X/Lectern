@@ -40,14 +40,18 @@ public sealed class MariaDbFixture : IAsyncLifetime
     /// <summary>Creates a new, empty, migrated database and returns its connection string.</summary>
     public async Task<string> CreateMigratedDatabaseAsync()
     {
-        var connectionString = new MySqlConnectionStringBuilder(_container.GetConnectionString())
-        {
-            Database = $"t{Guid.NewGuid():N}",
-        }.ConnectionString;
+        var connectionString = CreateDatabaseConnectionString();
         await using var db = CreateContext(connectionString, userId: null);
         await db.Database.MigrateAsync(TestContext.Current.CancellationToken);
         return connectionString;
     }
+
+    /// <summary>Connection string for a new database name that has not been created or migrated yet.</summary>
+    public string CreateDatabaseConnectionString() =>
+        new MySqlConnectionStringBuilder(_container.GetConnectionString())
+        {
+            Database = $"t{Guid.NewGuid():N}",
+        }.ConnectionString;
 
     public static LecternDbContext CreateContext(string connectionString, Guid? userId)
     {

@@ -19,6 +19,12 @@ public sealed class AuthOptions
 
     /// <summary>Login and registration attempts allowed per client IP per minute.</summary>
     public int AttemptsPerMinute { get; set; } = 10;
+
+    /// <summary>
+    /// Allow session and anti-forgery cookies over plain HTTP (for local evaluation without TLS).
+    /// Leave false behind a TLS reverse proxy or Tailscale.
+    /// </summary>
+    public bool AllowInsecureHttp { get; set; }
 }
 
 /// <summary>Optional OpenID Connect provider ("Auth:Oidc" section; environment variables Auth__Oidc__Authority, ...).</summary>
@@ -60,7 +66,8 @@ public static class AuthSetup
             })
             .AddRoles<IdentityRole<Guid>>()
             .AddEntityFrameworkStores<LecternDbContext>()
-            .AddSignInManager();
+            .AddSignInManager()
+            .AddDefaultTokenProviders();
 
         var authentication = services.AddAuthentication(IdentityConstants.ApplicationScheme);
         authentication.AddIdentityCookies();
@@ -94,11 +101,13 @@ public static class AuthSetup
 
         services.AddScoped<UserRegistration>();
 
+        var authOptions = configuration.GetSection("Auth").Get<AuthOptions>() ?? new AuthOptions();
+
         services.ConfigureApplicationCookie(options =>
         {
             options.Cookie.Name = "lectern.auth";
             options.Cookie.HttpOnly = true;
-            options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+            options.Cookie.SecurePolicy = authOptions.AllowInsecureHttp ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
             options.Cookie.SameSite = SameSiteMode.Lax;
             options.ExpireTimeSpan = TimeSpan.FromDays(14);
             options.SlidingExpiration = true;
@@ -120,7 +129,9 @@ public static class AuthSetup
             options.Cookie.Name = "lectern.af";
             // With Always, ASP.NET Core refuses anti-forgery on any non-HTTPS request. Development runs on
             // http://localhost behind the Vite proxy; production must see HTTPS (directly or via forwarded headers).
-            options.Cookie.SecurePolicy = environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+            options.Cookie.SecurePolicy = environment.IsDevelopment() || authOptions.AllowInsecureHttp
+                ? CookieSecurePolicy.SameAsRequest
+                : CookieSecurePolicy.Always;
             options.Cookie.SameSite = SameSiteMode.Strict;
         });
 

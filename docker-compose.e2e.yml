@@ -1,0 +1,29 @@
+# Test-only compose override for end-to-end tests against the full container stack.
+services:
+  mariadb:
+    environment:
+      MARIADB_ROOT_PASSWORD: e2e-root-password
+      MARIADB_PASSWORD: e2e-lectern-password
+    volumes: !override []
+    tmpfs:
+      - /var/lib/mysql
+
+  fetcher:
+    environment:
+      # Allowed only in this test override so the fetcher can reach the local test-site container.
+      Fetcher__AllowPrivateNetworks: 'true'
+
+  app:
+    ports: !override
+      - '127.0.0.1:${LECTERN_E2E_PORT:-18080}:8080'
+    environment:
+      ConnectionStrings__Lectern: Server=mariadb;Port=3306;Database=lectern;User=lectern;Password=e2e-lectern-password
+      Auth__AllowInsecureHttp: 'true'
+      Auth__AttemptsPerMinute: '1000'
+
+  test-site:
+    image: nginx:1.27-alpine
+    expose:
+      - '80'
+    volumes:
+      - ./backend/tests/Lectern.Fetcher.Tests/Fixtures:/usr/share/nginx/html:ro

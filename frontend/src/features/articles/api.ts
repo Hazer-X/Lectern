@@ -139,6 +139,8 @@ export function useArticle(id: number) {
   return useQuery({
     queryKey: articleKeys.detail(id),
     queryFn: () => api<ArticleSummary>(`/api/articles/${id}`),
+    // Refresh from the server on open/reload when online so progress and flags synced on another device stay current.
+    refetchOnMount: 'always',
     refetchInterval: (query) =>
       query.state.data && isBeingFetched(query.state.data) ? detailPollInterval : false,
   })

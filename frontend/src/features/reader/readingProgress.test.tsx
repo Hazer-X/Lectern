@@ -124,4 +124,22 @@ describe('reading progress', () => {
 
     await waitFor(() => expect(progressSaves(calls)).toEqual([at1000, at1000]))
   })
+
+  test('applies fresher server progress if it arrives before the user scrolls', async () => {
+    const server = readerServer(article(1, { progressPercent: 0 }))
+    let calls = 0
+    fakeApi({
+      ...server.handlers,
+      'GET /api/articles/1': () => {
+        calls += 1
+        return json(200, article(1, { progressPercent: calls === 1 ? 0 : 50 }))
+      },
+    })
+    const { queryClient } = renderApp('/articles/1')
+    await screen.findByText('The first paragraph.')
+    expect(window.scrollTo).toHaveBeenCalledWith(0, 0)
+
+    await queryClient.refetchQueries({ queryKey: ['articles', 'detail', 1] })
+    await waitFor(() => expect(window.scrollTo).toHaveBeenCalledWith(0, 332))
+  })
 })

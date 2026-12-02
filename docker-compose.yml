@@ -1,0 +1,58 @@
+services:
+  mariadb:
+    image: mariadb:11.8
+    restart: unless-stopped
+    # Index 2-letter words for full-text search ("AI", "Go").
+    command: ['--innodb-ft-min-token-size=2']
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?Set MARIADB_ROOT_PASSWORD in .env}
+      MARIADB_DATABASE: lectern
+      MARIADB_USER: lectern
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD:?Set MARIADB_PASSWORD in .env}
+    volumes:
+      - mariadb-data:/var/lib/mysql
+    healthcheck:
+      test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  fetcher:
+    build:
+      context: .
+      dockerfile: Dockerfile.fetcher
+    restart: unless-stopped
+    # Internal network only: never publish the gRPC port outside the Docker network.
+    expose:
+      - '8080'
+    environment:
+      Fetcher__AllowPrivateNetworks: ${LECTERN_ALLOW_PRIVATE_NETWORKS:-false}
+      Sentry__Dsn: ${SENTRY_DSN:-}
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      mariadb:
+        condition: service_healthy
+      fetcher:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:${LECTERN_PORT:-8080}:8080'
+    volumes:
+      - lectern-keys:/data/keys
+    environment:
+      ConnectionStrings__Lectern: Server=mariadb;Port=3306;Database=lectern;User=lectern;Password=${MARIADB_PASSWORD:?Set MARIADB_PASSWORD in .env}
+      Fetcher__Address: http://fetcher:8080
+      Database__MigrateOnStartup: 'true'
+      DataProtection__KeysPath: /data/keys
+      Auth__RegistrationEnabled: ${LECTERN_REGISTRATION_ENABLED:-false}
+      Auth__AllowInsecureHttp: ${LECTERN_ALLOW_INSECURE_HTTP:-false}
+      ForwardedHeaders__TrustAllProxies: ${LECTERN_TRUST_PROXY:-false}
+      Sentry__Dsn: ${SENTRY_DSN:-}
+
+volumes:
+  mariadb-data:
+  lectern-keys:

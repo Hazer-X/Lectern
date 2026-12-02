@@ -27,8 +27,13 @@ public sealed class LecternApiFactory : WebApplicationFactory<Program>
 
     private readonly Dictionary<string, string> _settings;
     private readonly Action<IServiceCollection> _configureServices;
+    private readonly Action<IWebHostBuilder> _configureWebHost;
 
-    private LecternApiFactory(string connectionString, Dictionary<string, string> settings, Action<IServiceCollection> configureServices)
+    private LecternApiFactory(
+        string connectionString,
+        Dictionary<string, string> settings,
+        Action<IServiceCollection> configureServices,
+        Action<IWebHostBuilder> configureWebHost)
     {
         _settings = new Dictionary<string, string>
         {
@@ -44,14 +49,25 @@ public sealed class LecternApiFactory : WebApplicationFactory<Program>
         }
 
         _configureServices = configureServices;
+        _configureWebHost = configureWebHost;
         ConnectionString = connectionString;
     }
 
     public string ConnectionString { get; }
 
     public static async Task<LecternApiFactory> StartAsync(
-        MariaDbFixture database, Dictionary<string, string>? settings = null, Action<IServiceCollection>? configureServices = null) =>
-        new(await database.CreateMigratedDatabaseAsync(), settings ?? [], configureServices ?? (_ => { }));
+        MariaDbFixture database,
+        Dictionary<string, string>? settings = null,
+        Action<IServiceCollection>? configureServices = null,
+        Action<IWebHostBuilder>? configureWebHost = null) =>
+        new(await database.CreateMigratedDatabaseAsync(), settings ?? [], configureServices ?? (_ => { }), configureWebHost ?? (_ => { }));
+
+    public static LecternApiFactory StartOnDatabase(
+        string connectionString,
+        Dictionary<string, string>? settings = null,
+        Action<IServiceCollection>? configureServices = null,
+        Action<IWebHostBuilder>? configureWebHost = null) =>
+        new(connectionString, settings ?? [], configureServices ?? (_ => { }), configureWebHost ?? (_ => { }));
 
     /// <summary>
     /// Also closes the pooled connections to this test's database. Every test has its own database, so its pool is
@@ -92,6 +108,7 @@ public sealed class LecternApiFactory : WebApplicationFactory<Program>
             services.AddSingleton<IStartupFilter, TestProbesStartupFilter>();
             _configureServices(services);
         });
+        _configureWebHost(builder);
     }
 
     private ApiClient CreateApiClient(Uri baseAddress) =>

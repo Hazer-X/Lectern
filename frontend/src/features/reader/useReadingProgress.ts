@@ -6,6 +6,16 @@ import { progressAt, scrollYFor, throttle, type BodyLayout } from './progress'
 /** At most one progress save per this many milliseconds while scrolling. */
 export const progressSaveInterval = 2000
 
+function measureBody(element: HTMLElement): BodyLayout {
+  const rect = element.getBoundingClientRect()
+  return { top: rect.top + window.scrollY, height: rect.height }
+}
+
+function scrollToProgress(percent: number, element: HTMLElement): void {
+  const resume = percent > 0 && percent < 100
+  window.scrollTo(0, resume ? scrollYFor(percent, window.innerHeight, measureBody(element)) : 0)
+}
+
 /**
  * Scrolls to where reading stopped last time (the top when unread or finished), then saves the position as the
  * reader scrolls: throttled, and once more when the page is hidden or the reader closes. Runs once per mount, so
@@ -16,22 +26,17 @@ export function useReadingProgress(
   body: RefObject<HTMLElement | null>,
 ): void {
   const queryClient = useQueryClient()
-  const { id } = article
+  const { id, progressPercent } = article
   // The value the server has; null after a failed save, so the next position is sent whatever it is.
-  const lastSaved = useRef<number | null>(article.progressPercent)
+  const lastSaved = useRef<number | null>(progressPercent)
+  const userScrolled = useRef(false)
 
   // A layout effect, so the reader never sees the top of the article flash before the jump.
   useLayoutEffect(() => {
     const element = body.current
     if (!element) return
-    const layout = (): BodyLayout => {
-      const rect = element.getBoundingClientRect()
-      return { top: rect.top + window.scrollY, height: rect.height }
-    }
 
-    const start = lastSaved.current ?? 0
-    const resume = start > 0 && start < 100
-    window.scrollTo(0, resume ? scrollYFor(start, window.innerHeight, layout()) : 0)
+    scrollToProgress(lastSaved.current ?? 0, element)
 
     const saves = throttle((percent: number) => {
       if (percent === lastSaved.current) return
@@ -42,7 +47,12 @@ export function useReadingProgress(
       })
     }, progressSaveInterval)
 
-    const onScroll = () => saves.push(progressAt(window.scrollY, window.innerHeight, layout()))
+    const onScroll = () => {
+      const next = progressAt(window.scrollY, window.innerHeight, measureBody(element))
+      if (next === lastSaved.current) return
+      userScrolled.current = true
+      saves.push(next)
+    }
     const onVisibilityChange = () => {
       if (document.visibilityState === 'hidden') saves.flush()
     }
@@ -54,4 +64,12 @@ export function useReadingProgress(
       saves.flush()
     }
   }, [body, id, queryClient])
+
+  // If the server sends a fresher progress (e.g. after booting from offline cache) before the user scrolls, jump to it.
+  useLayoutEffect(() => {
+    const element = body.current
+    if (!element || userScrolled.current || progressPercent === lastSaved.current) return
+    lastSaved.current = progressPercent
+    scrollToProgress(progressPercent, element)
+  }, [body, progressPercent])
 }

@@ -4,7 +4,10 @@
     <PackageReference Include="AngleSharp" />
     <PackageReference Include="Grpc.AspNetCore" />
     <PackageReference Include="Grpc.HealthCheck" />
+    <PackageReference Include="Grpc.Net.Client" />
     <PackageReference Include="HtmlSanitizer" />
+    <PackageReference Include="Sentry.AspNetCore" />
+    <PackageReference Include="Serilog.AspNetCore" />
     <PackageReference Include="SmartReader" />
   </ItemGroup>
 

@@ -1,0 +1,14 @@
+.git
+.env
+.env.*
+!.env.example
+**/bin
+**/obj
+**/node_modules
+frontend/dist
+frontend/dev-dist
+frontend/playwright-report
+frontend/test-results
+frontend/blob-report
+**/TestResults
+*.log

@@ -30,7 +30,7 @@ export function AppLayout({ user, children }: { user: User; children: ReactNode 
   return (
     <div className="grid min-h-dvh grid-cols-[1fr_auto] grid-rows-[auto_1fr_auto] [grid-template-areas:'brand_account'_'main_main'_'nav_nav'] md:flex">
       <SkipLink />
-      <div className="contents md:sticky md:top-0 md:flex md:h-dvh md:w-60 md:shrink-0 md:flex-col md:gap-6 md:border-r md:border-line md:bg-subtle md:px-3 md:py-5">
+      <header className="contents md:sticky md:top-0 md:flex md:h-dvh md:w-60 md:shrink-0 md:flex-col md:gap-6 md:border-r md:border-line md:bg-subtle md:px-3 md:py-5">
         <Link
           to="/"
           className="flex items-center gap-2 border-b border-line px-4 py-3 text-lg font-semibold [grid-area:brand] md:border-0 md:px-2 md:py-0"
@@ -41,7 +41,7 @@ export function AppLayout({ user, children }: { user: User; children: ReactNode 
         <SaveLinkButton />
         <MainNav />
         <Account user={user} />
-      </div>
+      </header>
       <main
         id="main"
         tabIndex={-1}

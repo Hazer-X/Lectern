@@ -38,12 +38,15 @@ export function HighlightsPanel({ highlights, marks, onEdit }: HighlightsPanelPr
         type="button"
         onClick={() => setOpen(true)}
         disabled={highlights.isPending}
-        aria-label={`Highlights (${count})`}
         title="Highlights"
-        className={`${iconButtonClass} w-auto gap-1 px-2`}
+        className={`${iconButtonClass} w-auto px-2 ${count > 0 ? 'gap-1' : ''}`}
       >
         <Highlighter aria-hidden="true" className="size-5" />
-        {count > 0 && <span className="text-sm font-medium">{count}</span>}
+        <span className="text-sm font-medium">
+          <span className="sr-only">Highlights (</span>
+          {count > 0 ? count : <span className="sr-only">0</span>}
+          <span className="sr-only">)</span>
+        </span>
       </button>
       <Dialog open={open} onClose={onClosed} title="Highlights">
         {highlights.isError ? (
