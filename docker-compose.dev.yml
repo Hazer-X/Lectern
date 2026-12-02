@@ -4,6 +4,8 @@ services:
   mariadb:
     image: mariadb:11.8
     restart: unless-stopped
+    # Index 2-letter words for search ("AI", "Go"). After changing it, rebuild the index: ALTER TABLE ArticleContents FORCE;
+    command: ['--innodb-ft-min-token-size=2']
     environment:
       MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?Set MARIADB_ROOT_PASSWORD in .env}
       MARIADB_DATABASE: lectern

@@ -15,8 +15,12 @@ namespace Lectern.Api.Tests.Data;
 /// </summary>
 public sealed class MariaDbFixture : IAsyncLifetime
 {
-    // Root, so tests can create a database each.
-    private readonly MariaDbContainer _container = new MariaDbBuilder("mariadb:11.8").WithUsername("root").Build();
+    // Root, so tests can create a database each. The token size matches the compose files: FULLTEXT skips words
+    // shorter than 3 characters by default, so searches for "AI" or "Go" would find nothing.
+    private readonly MariaDbContainer _container = new MariaDbBuilder("mariadb:11.8")
+        .WithUsername("root")
+        .WithCommand("--innodb-ft-min-token-size=2")
+        .Build();
 
     public async ValueTask InitializeAsync()
     {

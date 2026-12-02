@@ -24,6 +24,9 @@ public sealed class ApiClient(HttpClient http) : IDisposable
     public Task<HttpResponseMessage> PostWithoutAntiforgeryAsync(string path, object? body = null, string? bearerToken = null) =>
         SendAsync(new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(body) }, bearerToken);
 
+    public async Task<HttpResponseMessage> PatchAsync(string path, object body) =>
+        await SendAsync(await WithAntiforgeryAsync(new HttpRequestMessage(HttpMethod.Patch, path) { Content = JsonContent.Create(body) }));
+
     public async Task<HttpResponseMessage> DeleteAsync(string path) =>
         await SendAsync(await WithAntiforgeryAsync(new HttpRequestMessage(HttpMethod.Delete, path)));
 
