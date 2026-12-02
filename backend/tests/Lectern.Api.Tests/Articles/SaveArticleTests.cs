@@ -1,7 +1,6 @@
 using System.Net;
 using Lectern.Api.Data;
 using Lectern.Api.Features.Articles;
-using Lectern.Api.Features.Auth;
 using Lectern.Api.Tests.Api;
 using Lectern.Api.Tests.Data;
 using Microsoft.EntityFrameworkCore;
@@ -28,7 +27,7 @@ public sealed class SaveArticleTests(MariaDbFixture database)
         Assert.Equal(ArticleStatus.Pending, saved.Status);
         await using var db = await ContextForAsync(api, alice);
         var article = await db.Articles.SingleAsync(Ct);
-        Assert.Equal(article.UserId, await UserIdAsync(alice));
+        Assert.Equal(article.UserId, await alice.UserIdAsync());
         Assert.True(article.NextAttemptAt <= DateTimeOffset.UtcNow);
     }
 
@@ -149,9 +148,6 @@ public sealed class SaveArticleTests(MariaDbFixture database)
         Assert.NotEqual(alicesArticle.Id, bobsArticle.Id);
     }
 
-    private static async Task<Guid> UserIdAsync(ApiClient client) =>
-        (await ApiClient.ReadAsync<AuthEndpoints.UserResponse>(await client.GetAsync("/api/auth/me"))).Id;
-
     private static async Task<LecternDbContext> ContextForAsync(LecternApiFactory api, ApiClient client) =>
-        MariaDbFixture.CreateContext(api.ConnectionString, await UserIdAsync(client));
+        MariaDbFixture.CreateContext(api.ConnectionString, await client.UserIdAsync());
 }

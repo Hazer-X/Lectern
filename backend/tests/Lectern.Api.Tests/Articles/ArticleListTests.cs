@@ -1,6 +1,5 @@
 using System.Net;
 using Lectern.Api.Features.Articles;
-using Lectern.Api.Features.Auth;
 using Lectern.Api.Tests.Api;
 using Lectern.Api.Tests.Data;
 using Microsoft.EntityFrameworkCore;
@@ -19,7 +18,7 @@ public sealed class ArticleListTests(MariaDbFixture database)
     {
         await using var api = await LecternApiFactory.StartAsync(database);
         using var alice = await api.CreateSignedInClientAsync("alice");
-        var user = await UserIdAsync(alice);
+        var user = await alice.UserIdAsync();
         var unread = await AddAsync(api, user, "unread", Day);
         var archived = await AddAsync(api, user, "archived", Day.AddHours(1), archived: true);
         var starred = await AddAsync(api, user, "starred", Day.AddHours(2), favorite: true);
@@ -36,7 +35,7 @@ public sealed class ArticleListTests(MariaDbFixture database)
     {
         await using var api = await LecternApiFactory.StartAsync(database);
         using var alice = await api.CreateSignedInClientAsync("alice");
-        var user = await UserIdAsync(alice);
+        var user = await alice.UserIdAsync();
         var expected = new List<long>();
         for (var i = 0; i < 5; i++)
         {
@@ -71,7 +70,7 @@ public sealed class ArticleListTests(MariaDbFixture database)
     {
         await using var api = await LecternApiFactory.StartAsync(database);
         using var alice = await api.CreateSignedInClientAsync("alice");
-        var user = await UserIdAsync(alice);
+        var user = await alice.UserIdAsync();
         await AddAsync(api, user, "rust-post", Day, body: "Ownership and the borrow checker explained.");
         await AddAsync(api, user, "ai-post", Day.AddHours(1), body: "How AI models are learning at home.");
         await AddAsync(api, user, "unfetched", Day.AddHours(2));
@@ -86,7 +85,7 @@ public sealed class ArticleListTests(MariaDbFixture database)
     {
         await using var api = await LecternApiFactory.StartAsync(database);
         using var alice = await api.CreateSignedInClientAsync("alice");
-        await AddAsync(api, await UserIdAsync(alice), "rust-post", Day, body: "Ownership and the borrow checker.");
+        await AddAsync(api, await alice.UserIdAsync(), "rust-post", Day, body: "Ownership and the borrow checker.");
 
         Assert.Empty((await PageAsync(alice, "/api/articles?q=ownership+python")).Items);
     }
@@ -97,7 +96,7 @@ public sealed class ArticleListTests(MariaDbFixture database)
         await using var api = await LecternApiFactory.StartAsync(database, new() { ["Auth:RegistrationEnabled"] = "true" });
         using var alice = await api.CreateSignedInClientAsync("alice");
         using var bob = await api.CreateSignedInClientAsync("bob");
-        await AddAsync(api, await UserIdAsync(alice), "secret", Day, body: "Alice's private notes on zeppelins.");
+        await AddAsync(api, await alice.UserIdAsync(), "secret", Day, body: "Alice's private notes on zeppelins.");
 
         Assert.Empty((await PageAsync(bob, "/api/articles?q=zeppelins")).Items);
         Assert.Single((await PageAsync(alice, "/api/articles?q=zeppelins")).Items);
@@ -134,12 +133,12 @@ public sealed class ArticleListTests(MariaDbFixture database)
     {
         await using var api = await LecternApiFactory.StartAsync(database);
         using var alice = await api.CreateSignedInClientAsync("alice");
-        var id = await AddAsync(api, await UserIdAsync(alice), "post", Day, favorite: true);
+        var id = await AddAsync(api, await alice.UserIdAsync(), "post", Day, favorite: true);
 
         var archived = await ApiClient.ReadAsync<ArticleSummary>(
-            await alice.PatchAsync($"/api/articles/{id}", new UpdateArticleRequest(IsArchived: true, IsFavorite: null)));
+            await alice.PatchAsync($"/api/articles/{id}", new UpdateArticleRequest(IsArchived: true, IsFavorite: null, ProgressPercent: null)));
         var unstarred = await ApiClient.ReadAsync<ArticleSummary>(
-            await alice.PatchAsync($"/api/articles/{id}", new UpdateArticleRequest(IsArchived: null, IsFavorite: false)));
+            await alice.PatchAsync($"/api/articles/{id}", new UpdateArticleRequest(IsArchived: null, IsFavorite: false, ProgressPercent: null)));
 
         Assert.True(archived.IsArchived);
         Assert.True(archived.IsFavorite);
@@ -152,7 +151,7 @@ public sealed class ArticleListTests(MariaDbFixture database)
     {
         await using var api = await LecternApiFactory.StartAsync(database);
         using var alice = await api.CreateSignedInClientAsync("alice");
-        var user = await UserIdAsync(alice);
+        var user = await alice.UserIdAsync();
         var id = await AddAsync(api, user, "post", Day, body: "Some text.");
 
         var response = await alice.DeleteAsync($"/api/articles/{id}");
@@ -169,9 +168,9 @@ public sealed class ArticleListTests(MariaDbFixture database)
         await using var api = await LecternApiFactory.StartAsync(database, new() { ["Auth:RegistrationEnabled"] = "true" });
         using var alice = await api.CreateSignedInClientAsync("alice");
         using var bob = await api.CreateSignedInClientAsync("bob");
-        var id = await AddAsync(api, await UserIdAsync(alice), "post", Day);
+        var id = await AddAsync(api, await alice.UserIdAsync(), "post", Day);
 
-        var update = await bob.PatchAsync($"/api/articles/{id}", new UpdateArticleRequest(IsArchived: true, IsFavorite: true));
+        var update = await bob.PatchAsync($"/api/articles/{id}", new UpdateArticleRequest(IsArchived: true, IsFavorite: true, ProgressPercent: 50));
         var delete = await bob.DeleteAsync($"/api/articles/{id}");
 
         Assert.Equal(HttpStatusCode.NotFound, update.StatusCode);
@@ -212,7 +211,4 @@ public sealed class ArticleListTests(MariaDbFixture database)
 
     private static async Task<List<long>> IdsAsync(ApiClient client, string path) =>
         (await PageAsync(client, path)).Items.Select(a => a.Id).ToList();
-
-    private static async Task<Guid> UserIdAsync(ApiClient client) =>
-        (await ApiClient.ReadAsync<AuthEndpoints.UserResponse>(await client.GetAsync("/api/auth/me"))).Id;
 }

@@ -21,6 +21,7 @@ export function article(id: number, overrides: Partial<ArticleSummary> = {}): Ar
     savedAt: '2026-12-01T10:00:00Z',
     isArchived: false,
     isFavorite: false,
+    progressPercent: 0,
     tags: [],
     ...overrides,
   }

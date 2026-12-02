@@ -604,6 +604,15 @@ export interface paths {
             'application/json': components['schemas']['ArticleSummary']
           }
         }
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/problem+json': components['schemas']['HttpValidationProblemDetails']
+          }
+        }
         /** @description Not Found */
         404: {
           headers: {
@@ -613,6 +622,57 @@ export interface paths {
         }
       }
     }
+    trace?: never
+  }
+  '/api/articles/{id}/content': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          id: number
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ArticleContentResponse']
+          }
+        }
+        /** @description Not Modified */
+        304: {
+          headers: {
+            [name: string]: unknown
+          }
+          content?: never
+        }
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content?: never
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
     trace?: never
   }
   '/api/tags': {
@@ -783,12 +843,89 @@ export interface paths {
     }
     trace?: never
   }
+  '/api/settings': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ReaderSettings']
+          }
+        }
+      }
+    }
+    put: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['SaveSettingsRequest']
+        }
+      }
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ReaderSettings']
+          }
+        }
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/problem+json': components['schemas']['HttpValidationProblemDetails']
+          }
+        }
+      }
+    }
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
 }
 export type webhooks = Record<string, never>
 export interface components {
   schemas: {
     AntiforgeryTokenResponse: {
       token: string
+    }
+    ArticleContentResponse: {
+      html: string
+      byline: null | string
+      /** Format: date-time */
+      publishedAt: null | string
+      /** Format: int32 */
+      wordCount: null | number
+      language: null | string
+      canonicalUrl: null | string
     }
     ArticlePage: {
       items: components['schemas']['ArticleSummary'][]
@@ -812,6 +949,8 @@ export interface components {
       savedAt: string
       isArchived: boolean
       isFavorite: boolean
+      /** Format: double */
+      progressPercent: number
       tags: components['schemas']['TagRef'][]
     }
     AuthOptionsResponse: {
@@ -854,12 +993,32 @@ export interface components {
       detail?: null | string
       instance?: null | string
     }
+    /** @enum {unknown} */
+    ReaderFont: 'Serif' | 'Sans' | 'Mono'
+    ReaderSettings: {
+      theme: components['schemas']['ReaderTheme']
+      fontFamily: components['schemas']['ReaderFont']
+      /** Format: int32 */
+      fontSize: number
+      /** Format: int32 */
+      lineWidth: number
+    }
+    /** @enum {unknown} */
+    ReaderTheme: 'System' | 'Light' | 'Dark' | 'Sepia'
     RegisterRequest: {
       userName: null | string
       password: null | string
     }
     SaveArticleRequest: {
       url: null | string
+    }
+    SaveSettingsRequest: {
+      theme: null | components['schemas']['ReaderTheme']
+      fontFamily: null | components['schemas']['ReaderFont']
+      /** Format: int32 */
+      fontSize: null | number
+      /** Format: int32 */
+      lineWidth: null | number
     }
     SetArticleTagsRequest: {
       tagIds: null | number[]
@@ -891,6 +1050,8 @@ export interface components {
     UpdateArticleRequest: {
       isArchived: null | boolean
       isFavorite: null | boolean
+      /** Format: double */
+      progressPercent: null | number
     }
     UserResponse: {
       /** Format: uuid */

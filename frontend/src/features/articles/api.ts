@@ -88,6 +88,7 @@ export function useUpdateArticle() {
         body: {
           isArchived: changes.isArchived ?? null,
           isFavorite: changes.isFavorite ?? null,
+          progressPercent: null,
         } satisfies Schemas['UpdateArticleRequest'],
       }),
     onMutate: async ({ id, changes }) => {

@@ -146,6 +146,7 @@ describe('optimistic changes', () => {
     expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({
       isArchived: true,
       isFavorite: null,
+      progressPercent: null,
     })
     patch.release()
     await waitFor(() => expect(screen.getByText('1 article shown')).toBeInTheDocument())

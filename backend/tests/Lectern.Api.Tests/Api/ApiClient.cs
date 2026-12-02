@@ -39,6 +39,9 @@ public sealed class ApiClient(HttpClient http) : IDisposable
     public Task<HttpResponseMessage> LoginAsync(string userName, string password) =>
         PostAsync("/api/auth/login", new AuthEndpoints.LoginRequest(userName, password, RememberMe: false));
 
+    /// <summary>The signed-in user's id.</summary>
+    public async Task<Guid> UserIdAsync() => (await ReadAsync<AuthEndpoints.UserResponse>(await GetAsync("/api/auth/me"))).Id;
+
     public static async Task<T> ReadAsync<T>(HttpResponseMessage response)
     {
         Assert.True(response.IsSuccessStatusCode, $"{(int)response.StatusCode}: {await response.Content.ReadAsStringAsync(Ct)}");
@@ -54,7 +57,8 @@ public sealed class ApiClient(HttpClient http) : IDisposable
         return request;
     }
 
-    private Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, string? bearerToken = null)
+    /// <summary>Any request as given, e.g. with conditional headers.</summary>
+    public Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, string? bearerToken = null)
     {
         if (bearerToken is not null)
         {

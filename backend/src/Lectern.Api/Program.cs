@@ -4,6 +4,7 @@ using Lectern.Api.Features.Articles;
 using Lectern.Api.Features.Auth;
 using Lectern.Api.Features.Fetching;
 using Lectern.Api.Features.Health;
+using Lectern.Api.Features.Settings;
 using Lectern.Api.Features.Tags;
 using Lectern.Api.Features.Tokens;
 
@@ -18,9 +19,11 @@ builder.Services.AddLecternAuth(builder.Configuration, builder.Environment);
 builder.Services.AddLecternHealth();
 builder.Services.AddArticles();
 builder.Services.AddFetchQueue();
+builder.Services.AddReaderSettings();
 
 var app = builder.Build();
 
+app.UseSecurityHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseLecternAuth();
@@ -32,5 +35,6 @@ app.MapOidcEndpoints();
 app.MapTokenEndpoints();
 app.MapArticleEndpoints();
 app.MapTagEndpoints();
+app.MapSettingsEndpoints();
 
 app.Run();
