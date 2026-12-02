@@ -155,9 +155,9 @@ npm run lint && npm run typecheck && npm test
 npm run test:e2e
 
 # Full-stack Docker Compose E2E (Playwright + keyboard + axe)
-docker compose -p lectern-e2e -f docker-compose.yml -f docker-compose.e2e.yml up -d --build --wait
+docker compose -p lectern-e2e --env-file .env.example -f docker-compose.yml -f docker-compose.e2e.yml up -d --build --wait
 cd frontend && npm run test:e2e:fullstack
-docker compose -p lectern-e2e -f docker-compose.yml -f docker-compose.e2e.yml down -v
+docker compose -p lectern-e2e --env-file .env.example -f docker-compose.yml -f docker-compose.e2e.yml down -v
 ```
 
 ### Changing the API
