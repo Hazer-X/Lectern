@@ -16,7 +16,7 @@ builder.Services.AddScoped<ICurrentUser, HttpContextCurrentUser>();
 builder.Services.AddLecternDatabase();
 builder.Services.AddLecternAuth(builder.Configuration, builder.Environment);
 builder.Services.AddLecternHealth();
-builder.Services.AddScoped<ArticleSaver>();
+builder.Services.AddArticles();
 builder.Services.AddFetchQueue();
 
 var app = builder.Build();

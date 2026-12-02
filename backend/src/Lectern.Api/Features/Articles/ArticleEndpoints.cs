@@ -34,7 +34,9 @@ public static class ArticleEndpoints
         var group = app.MapGroup("/api/articles");
 
         // The one endpoint that also accepts personal API tokens (bookmarklet, iOS Shortcut, scripts).
-        group.MapPost("/", SaveAsync).RequireAuthorization(AuthSetup.SaveApiPolicy);
+        group.MapPost("/", SaveAsync)
+            .RequireAuthorization(AuthSetup.SaveApiPolicy)
+            .RequireRateLimiting(ArticleSetup.SaveRateLimitPolicy);
         group.MapGet("/{id:long}", GetAsync);
     }
 
