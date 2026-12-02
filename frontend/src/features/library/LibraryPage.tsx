@@ -2,7 +2,6 @@ import { useRef } from 'react'
 import { useSearchParams } from 'react-router'
 import { useKeyboardShortcuts } from '../../components/useKeyboardShortcuts'
 import type { ArticleFilters, ArticleView } from '../articles/cache'
-import { SaveLinkForm } from '../save/SaveLinkForm'
 import { ArticleList } from './ArticleList'
 import { SearchBox } from './SearchBox'
 import { TagFilter } from './TagFilter'
@@ -35,13 +34,8 @@ export function LibraryPage({ view }: { view: ArticleView }) {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">{titles[view]}</h1>
-      {view === 'inbox' && (
-        <section aria-label="Save a link" className="mt-6">
-          <SaveLinkForm />
-        </section>
-      )}
-      <div className="mt-8 flex flex-wrap items-end gap-4">
+      <h1 className="text-2xl font-semibold tracking-tight">{titles[view]}</h1>
+      <div className="mt-4 flex flex-wrap items-center gap-2">
         <SearchBox
           value={filters.q ?? ''}
           onSearch={(q) => setParam('q', q)}

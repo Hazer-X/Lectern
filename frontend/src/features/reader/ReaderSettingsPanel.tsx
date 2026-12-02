@@ -1,6 +1,7 @@
+import { ALargeSmall } from 'lucide-react'
 import { useId, useRef } from 'react'
 import { ErrorAlert } from '../../components/ErrorAlert'
-import { smallButtonClass } from '../../components/styles'
+import { IconButton } from '../../components/IconButton'
 import { useKeyboardShortcuts } from '../../components/useKeyboardShortcuts'
 import {
   readerLimits,
@@ -29,8 +30,9 @@ interface ReaderSettingsPanelProps {
 }
 
 /**
- * A button that shows the reader's theme and text settings below it (a disclosure, so the article stays usable
- * while it is open). Changes apply as they are made. Esc closes the panel and puts focus back on the button.
+ * An "Aa" button that shows the reader's theme and text settings in a panel below it (a disclosure, not a modal, so
+ * the article stays usable while it is open). Changes apply as they are made. Esc closes the panel and puts focus
+ * back on the button.
  */
 export function ReaderSettingsPanel({ open, onOpenChange }: ReaderSettingsPanelProps) {
   const panelId = useId()
@@ -47,22 +49,20 @@ export function ReaderSettingsPanel({ open, onOpenChange }: ReaderSettingsPanelP
   )
 
   return (
-    <div className="flex flex-col gap-2">
-      <button
+    <div className="relative">
+      <IconButton
         ref={button}
-        type="button"
         onClick={() => onOpenChange(!open)}
         aria-expanded={open}
         aria-controls={panelId}
-        className={`${smallButtonClass} self-start`}
-      >
-        Reader settings
-      </button>
+        icon={ALargeSmall}
+        label="Reader settings"
+      />
       {open && (
         <section
           id={panelId}
           aria-label="Reader settings"
-          className="flex flex-col gap-4 rounded border border-line p-4"
+          className="absolute top-full right-0 z-20 mt-2 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-4 rounded-lg border border-line bg-page p-4 shadow-lg"
         >
           <SettingsForm />
         </section>

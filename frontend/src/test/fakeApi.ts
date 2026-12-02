@@ -8,7 +8,7 @@ export interface RecordedCall {
   body: unknown
 }
 
-type Handler = (call: RecordedCall) => Response | Promise<Response>
+export type Handler = (call: RecordedCall) => Response | Promise<Response>
 
 export function json(status: number, body?: unknown): Response {
   return new Response(body === undefined ? null : JSON.stringify(body), {

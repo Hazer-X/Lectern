@@ -1,6 +1,7 @@
+import { Keyboard } from 'lucide-react'
 import { useState } from 'react'
 import { Dialog } from './Dialog'
-import { smallButtonClass } from './styles'
+import { focusRing } from './styles'
 import { useKeyboardShortcuts } from './useKeyboardShortcuts'
 
 const groups: { name: string; keys: [key: string, does: string][] }[] = [
@@ -20,7 +21,9 @@ const groups: { name: string; keys: [key: string, does: string][] }[] = [
     keys: [
       ['a', 'Archive, or move back to the inbox'],
       ['s', 'Favorite, or remove from favorites'],
-      ['Esc', 'Close the reader settings, or go back'],
+      ['h', 'Highlight the selected text'],
+      ['Enter', 'Open the highlight that has focus'],
+      ['Esc', 'Unselect text, close the reader settings, or go back'],
     ],
   },
   { name: 'Everywhere', keys: [['?', 'Show these shortcuts']] },
@@ -33,12 +36,14 @@ export function ShortcutsHelp() {
 
   return (
     <>
+      {/* No keyboard on a phone, so the button only shows on wide screens; "?" works everywhere. */}
       <button
         type="button"
         onClick={() => setOpen(true)}
         aria-keyshortcuts="?"
-        className={smallButtonClass}
+        className={`hidden items-center gap-3 rounded-md px-2 py-2 text-sm font-medium text-muted hover:bg-line hover:text-ink md:flex ${focusRing}`}
       >
+        <Keyboard aria-hidden="true" className="size-5" />
         Keyboard shortcuts
       </button>
       <Dialog open={open} onClose={() => setOpen(false)} title="Keyboard shortcuts">
@@ -50,7 +55,7 @@ export function ShortcutsHelp() {
                 {group.keys.map(([key, does]) => (
                   <div key={key} className="contents">
                     <dt>
-                      <kbd className="rounded border border-control px-1.5 font-mono text-sm">
+                      <kbd className="rounded border border-control bg-subtle px-1.5 font-mono text-sm">
                         {key}
                       </kbd>
                     </dt>

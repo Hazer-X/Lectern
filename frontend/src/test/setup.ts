@@ -12,6 +12,10 @@ HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
   this.dispatchEvent(new Event('close'))
 }
 
+// jsdom has no layout. The highlight toolbar places itself under the selection; "Go to" scrolls to a highlight.
+Range.prototype.getBoundingClientRect = () => new DOMRect()
+Element.prototype.scrollIntoView = () => {}
+
 // jsdom has no layout, so it doesn't implement scrolling; the reader scrolls on open.
 beforeEach(() => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})

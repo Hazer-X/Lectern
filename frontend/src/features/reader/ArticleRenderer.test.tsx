@@ -1,13 +1,18 @@
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { ArticleRenderer } from './ArticleRenderer'
+import { parseArticle, type TextMark } from './renderArticle'
 
-function renderHtml(html: string): HTMLElement {
+function renderHtml(html: string, marks: TextMark[] = []): HTMLElement {
   return render(
     <div data-testid="article">
-      <ArticleRenderer html={html} />
+      <ArticleRenderer html={html} marks={marks} />
     </div>,
   ).getByTestId('article')
+}
+
+function mark(id: number, start: number, end: number, overrides: Partial<TextMark> = {}): TextMark {
+  return { id, start, end, color: 'yellow', hasNote: false, ...overrides }
 }
 
 /** Every attribute name in the rendered output, e.g. to prove no event handler survived. */
@@ -120,5 +125,65 @@ describe('ArticleRenderer', () => {
       '<h2>Part</h2><h3>Sub</h3><ul><li>One</li></ul><blockquote><p>Quote</p></blockquote>' +
         '<pre><code>x &lt; y</code></pre><table><tbody><tr><td>Cell</td></tr></tbody></table><hr><p>A<br>B</p>',
     )
+  })
+})
+
+describe('ArticleRenderer highlights', () => {
+  it('counts exactly the text it shows, so offsets match the page', () => {
+    const html =
+      '<p>A <b>bold</b> word</p>\n<table>\n <tbody>\n  <tr>\n   <td>cell</td>\n  </tr>\n </tbody>\n</table>' +
+      '<script>hidden()</script><custom-tag>kept</custom-tag><img src="https://a.example/x.png" alt="Pic">' +
+      '<pre>\nline\n  indented</pre><p>&lt;tag&gt; &amp; 🙂</p>'
+
+    expect(renderHtml(html).textContent).toBe(parseArticle(html).text)
+  })
+
+  it('marks highlights without changing the text, even across paragraphs and inline elements', () => {
+    const html = '<p>One <em>two</em></p><p>three four</p>'
+
+    const container = renderHtml(html, [mark(7, 4, 12, { color: 'green', hasNote: true })])
+
+    const marks = [...container.querySelectorAll('mark')]
+    expect(marks.map((m) => m.textContent)).toEqual(['two', 'three'])
+    expect(marks.every((m) => m.dataset.highlightId === '7' && m.dataset.color === 'green')).toBe(
+      true,
+    )
+    expect(marks[0]).toHaveAttribute('data-note')
+    expect(container.querySelector('em > mark')).not.toBeNull()
+    expect(container.textContent).toBe('One twothree four')
+  })
+
+  it('shows the innermost highlight where two overlap', () => {
+    const container = renderHtml('<p>abcdefghij</p>', [mark(1, 0, 8), mark(2, 3, 5)])
+
+    expect(
+      [...container.querySelectorAll('mark')].map((m) => [m.textContent, m.dataset.highlightId]),
+    ).toEqual([
+      ['abc', '1'],
+      ['de', '2'],
+      ['fgh', '1'],
+    ])
+    expect(container.querySelector('p')).toHaveTextContent(/^abcdefghij$/)
+  })
+
+  it('shows the shorter highlight where two start together', () => {
+    const container = renderHtml('<p>abcdefghij</p>', [mark(1, 0, 8), mark(2, 0, 3)])
+
+    expect(
+      [...container.querySelectorAll('mark')].map((m) => [m.textContent, m.dataset.highlightId]),
+    ).toEqual([
+      ['abc', '2'],
+      ['defgh', '1'],
+    ])
+  })
+
+  it('keeps highlights out of links’ way and marks nothing past the text', () => {
+    const container = renderHtml('<p>See <a href="https://example.com/">this page</a>.</p>', [
+      mark(1, 4, 8),
+      mark(2, 100, 120),
+    ])
+
+    expect(container.querySelector('a > mark')).toHaveTextContent('this')
+    expect(container.querySelectorAll('mark')).toHaveLength(1)
   })
 })

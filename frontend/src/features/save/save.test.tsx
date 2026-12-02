@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, test } from 'vitest'
 import { fakeApi, json } from '../../test/fakeApi'
 import { article, signedIn } from '../../test/fixtures'
@@ -65,6 +65,45 @@ describe('bookmarklet', () => {
     expect(location.href).toBe(
       'https://lectern.example/save?url=https%3A%2F%2Fnews.example%2Fstory%3Fid%3D1%26x%3Dy&title=A%20story%20%26%20more',
     )
+  })
+})
+
+describe('save dialog', () => {
+  test('Save link opens a dialog on any page, ready to type, and saves from there', async () => {
+    const { calls } = fakeApi({
+      ...signedIn,
+      'POST /api/articles': () => json(202, summary({})),
+      'GET /api/articles/7': () => json(200, summary({ status: 'Fetching' })),
+    })
+    renderApp('/archive')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Save link' }))
+
+    const dialog = screen.getByRole('dialog', { name: 'Save a link' })
+    const field = within(dialog).getByLabelText('Link')
+    expect(field).toHaveFocus()
+    fireEvent.change(field, { target: { value: 'https://example.com/post' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+    expect(
+      await within(dialog).findByText(/Fetching https:\/\/example.com\/post/),
+    ).toBeInTheDocument()
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
+      url: 'https://example.com/post',
+    })
+  })
+
+  test('closing and reopening starts with an empty form', async () => {
+    fakeApi(signedIn)
+    renderApp('/')
+    const open = await screen.findByRole('button', { name: 'Save link' })
+
+    fireEvent.click(open)
+    fireEvent.change(screen.getByLabelText('Link'), { target: { value: 'https://example.com/a' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    fireEvent.click(open)
+
+    expect(screen.getByLabelText('Link')).toHaveValue('')
   })
 })
 

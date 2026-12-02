@@ -38,6 +38,7 @@ export function SaveLinkForm({ defaultUrl = '', title }: SaveLinkFormProps) {
         inputMode="url"
         autoComplete="off"
         defaultValue={defaultUrl}
+        placeholder="https://"
         required
       />
       <button type="submit" disabled={save.isPending} className={primaryButtonClass}>

@@ -1,5 +1,6 @@
+import { Archive, ArchiveRestore, Star, Tag, Trash2 } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
-import { smallButtonClass } from '../../components/styles'
+import { IconButton } from '../../components/IconButton'
 import { TagEditor } from '../tags/TagEditor'
 import { articleName, type ArticleSummary } from './api'
 
@@ -10,7 +11,10 @@ interface ArticleActionsProps {
   onDelete: () => void
 }
 
-/** Archive, favorite, tag and delete buttons for one article. Labels name the article, as lists show many. */
+/**
+ * Archive, favorite, tag and delete buttons for one article, as icons. Labels name the article, as lists show many.
+ * The tag editor opens in a panel below the buttons.
+ */
 export function ArticleActions({ article, onArchive, onFavorite, onDelete }: ArticleActionsProps) {
   const name = articleName(article)
   const editorId = useId()
@@ -24,50 +28,40 @@ export function ArticleActions({ article, onArchive, onFavorite, onDelete }: Art
   }
 
   return (
-    <>
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
+    <div className="relative">
+      <div className="flex items-center gap-0.5">
+        <IconButton
           onClick={onArchive}
-          aria-label={`${article.isArchived ? 'Move to inbox' : 'Archive'} “${name}”`}
-          className={smallButtonClass}
-        >
-          {article.isArchived ? 'Move to inbox' : 'Archive'}
-        </button>
-        <button
-          type="button"
+          icon={article.isArchived ? ArchiveRestore : Archive}
+          label={`${article.isArchived ? 'Move to inbox' : 'Archive'} “${name}”`}
+          tooltip={article.isArchived ? 'Move to inbox' : 'Archive'}
+        />
+        <IconButton
           onClick={onFavorite}
+          icon={Star}
           aria-pressed={article.isFavorite}
-          aria-label={`Favorite “${name}”`}
-          className={smallButtonClass}
-        >
-          {article.isFavorite ? '★ Favorite' : '☆ Favorite'}
-        </button>
-        <button
+          label={`Favorite “${name}”`}
+          tooltip={article.isFavorite ? 'Remove from favorites' : 'Favorite'}
+        />
+        <IconButton
           ref={editTagsButton}
-          type="button"
           onClick={() => setEditingTags((open) => !open)}
+          icon={Tag}
           aria-expanded={editingTags}
           aria-controls={editorId}
-          aria-label={`Edit tags of “${name}”`}
-          className={smallButtonClass}
-        >
-          Edit tags
-        </button>
-        <button
-          type="button"
-          onClick={onDelete}
-          aria-label={`Delete “${name}”`}
-          className={smallButtonClass}
-        >
-          Delete
-        </button>
+          label={`Edit tags of “${name}”`}
+          tooltip="Edit tags"
+        />
+        <IconButton onClick={onDelete} icon={Trash2} label={`Delete “${name}”`} tooltip="Delete" />
       </div>
       {editingTags && (
-        <div id={editorId}>
+        <div
+          id={editorId}
+          className="absolute top-full right-0 z-20 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-line bg-page p-4 shadow-lg"
+        >
           <TagEditor article={article} onDone={closeTagEditor} />
         </div>
       )}
-    </>
+    </div>
   )
 }

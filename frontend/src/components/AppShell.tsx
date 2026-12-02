@@ -1,29 +1,17 @@
 import type { ReactNode } from 'react'
+import { Logo } from './Logo'
+import { SkipLink } from './SkipLink'
 
-interface AppShellProps {
-  children: ReactNode
-  headerEnd?: ReactNode
-  /** Site navigation, shown under the header. */
-  nav?: ReactNode
-}
-
-export function AppShell({ children, headerEnd, nav }: AppShellProps) {
+/** The frame for pages without the app's navigation: sign-in, registration, loading and crash pages. */
+export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh">
-      <a
-        href="#main"
-        className="sr-only rounded bg-ink px-4 py-2 text-on-ink focus:not-sr-only focus:absolute focus:top-2 focus:left-2"
-      >
-        Skip to content
-      </a>
-      <header className="border-b border-line px-4 py-3">
-        <div className="flex items-center justify-between gap-4">
-          <p className="text-lg font-semibold">Lectern</p>
-          {headerEnd}
-        </div>
-        {nav}
+      <SkipLink />
+      <header className="flex items-center gap-2 px-4 py-4 text-lg font-semibold md:px-10">
+        <Logo />
+        Lectern
       </header>
-      <main id="main" tabIndex={-1} className="mx-auto max-w-3xl px-4 py-8 focus:outline-none">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-md px-4 py-8 focus:outline-none">
         {children}
       </main>
     </div>

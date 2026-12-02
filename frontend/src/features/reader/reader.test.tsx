@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { describe, expect, test, vi } from 'vitest'
 import { fakeApi, json } from '../../test/fakeApi'
 import { article, signedIn } from '../../test/fixtures'
@@ -132,7 +132,7 @@ describe('reader', () => {
     const { router } = renderApp('/archive')
     fireEvent.click(await screen.findByRole('link', { name: 'Post 1' }))
 
-    const back = await screen.findByRole('link', { name: '← Back' })
+    const back = await screen.findByRole('link', { name: 'Back' })
     fireEvent.click(back)
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/archive'))
@@ -142,8 +142,7 @@ describe('reader', () => {
     fakeApi(readerServer(article(1)).handlers)
     const { router } = renderApp('/articles/1')
 
-    const main = await screen.findByRole('main')
-    fireEvent.click(await within(main).findByRole('link', { name: '← Back' }))
+    fireEvent.click(await screen.findByRole('link', { name: 'Back' }))
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/'))
   })

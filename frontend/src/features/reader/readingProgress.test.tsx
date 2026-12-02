@@ -75,7 +75,7 @@ describe('reading progress', () => {
     // Within the interval: held back.
     expect(progressSaves(calls)).toEqual([at1000])
 
-    fireEvent.click(screen.getByRole('link', { name: '← Back' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Back' }))
 
     await waitFor(() => expect(progressSaves(calls)).toEqual([at1000, at1200]))
   })

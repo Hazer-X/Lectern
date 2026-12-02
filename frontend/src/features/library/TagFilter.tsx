@@ -15,8 +15,9 @@ export function TagFilter({
   if (!tags.data?.length) return null
 
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="font-medium">
+    <div>
+      {/* The first option, "All tags", says what the list is for. */}
+      <label htmlFor={id} className="sr-only">
         Tag
       </label>
       <select

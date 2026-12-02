@@ -1,8 +1,10 @@
+import { ArrowLeft, ExternalLink } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../../api/client'
 import { ErrorAlert } from '../../components/ErrorAlert'
 import { NotFoundPage } from '../../components/NotFoundPage'
+import { focusRing, iconButtonClass } from '../../components/styles'
 import { useKeyboardShortcuts } from '../../components/useKeyboardShortcuts'
 import { ArticleActions } from '../articles/ArticleActions'
 import {
@@ -14,8 +16,16 @@ import {
   type ArticleSummary,
 } from '../articles/api'
 import { useArticleActions } from '../articles/useArticleActions'
+import { useHighlights } from '../highlights/api'
+import { HighlightDialog } from '../highlights/HighlightDialog'
+import { HighlightsPanel } from '../highlights/HighlightsPanel'
+import { useMarks } from '../highlights/marks'
+import { SelectionToolbar } from '../highlights/SelectionToolbar'
+import { useMarkActivation } from '../highlights/useMarkActivation'
+import { dismissSelection } from '../highlights/useTextSelection'
 import { defaultSettings, useReaderSettings } from '../settings/api'
 import { ArticleRenderer } from './ArticleRenderer'
+import type { TextMark } from './renderArticle'
 import { ReaderSettingsPanel } from './ReaderSettingsPanel'
 import { useReadingProgress } from './useReadingProgress'
 
@@ -34,6 +44,10 @@ function Reader({ id }: { id: number }) {
   const navigate = useNavigate()
   const goBack = useGoBack()
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const highlights = useHighlights(id, content.data !== undefined)
+  const marks = useMarks(content.data?.html, highlights.data)
+  // Opened by clicking a highlight, from the highlights list, or after "Highlight and add a note".
+  const [editingHighlight, setEditingHighlight] = useState<number | null>(null)
   useDocumentTitle(article.data ? articleName(article.data) : null)
   useKeyboardShortcuts({
     a: () => {
@@ -42,8 +56,8 @@ function Reader({ id }: { id: number }) {
     s: () => {
       if (article.data) actions.toggleFavorite(article.data)
     },
-    // While the settings are open, Esc closes them (the panel handles that).
-    ...(settingsOpen ? {} : { Escape: goBack }),
+    // While the settings are open, Esc closes them (the panel handles that). With text selected, it only unselects.
+    ...(settingsOpen ? {} : { Escape: () => dismissSelection() || goBack() }),
   })
 
   if (article.isPending) return <output>Loading…</output>
@@ -55,65 +69,96 @@ function Reader({ id }: { id: number }) {
   const summary = article.data
   return (
     <article className="flex flex-col gap-6">
-      <BackLink />
-      <header className="flex flex-col gap-2">
-        <h1 lang={content.data?.language ?? undefined} className="text-3xl font-bold break-words">
+      {/* Stays at the top while reading, so the actions never sit between the title and the text. */}
+      <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-line bg-page py-2">
+        <BackLink />
+        <div className="flex items-center gap-0.5">
+          <a
+            href={content.data?.canonicalUrl ?? summary.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Open the original"
+            className={iconButtonClass}
+          >
+            <ExternalLink aria-hidden="true" className="size-5" />
+            <span className="sr-only">Open the original (opens in a new tab)</span>
+          </a>
+          <ArticleActions
+            article={summary}
+            onArchive={() => actions.toggleArchived(summary)}
+            onFavorite={() => actions.toggleFavorite(summary)}
+            onDelete={() => actions.confirmDelete(summary, () => void navigate('/'))}
+          />
+          <HighlightsPanel highlights={highlights} marks={marks} onEdit={setEditingHighlight} />
+          <ReaderSettingsPanel open={settingsOpen} onOpenChange={setSettingsOpen} />
+        </div>
+      </div>
+      {actions.problem && <ErrorAlert error={actions.problem} />}
+      <header className="flex flex-col gap-3">
+        <h1
+          lang={content.data?.language ?? undefined}
+          className="text-3xl leading-tight font-bold tracking-tight break-words md:text-4xl"
+        >
           {articleName(summary)}
         </h1>
         <ArticleDetails summary={summary} content={content.data} />
-        <a
-          href={content.data?.canonicalUrl ?? summary.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="self-start text-sm font-medium underline underline-offset-2"
-        >
-          Open the original <span className="sr-only">(opens in a new tab)</span>
-        </a>
       </header>
-      {actions.problem && <ErrorAlert error={actions.problem} />}
-      <ArticleActions
+      <ArticleBody
         article={summary}
-        onArchive={() => actions.toggleArchived(summary)}
-        onFavorite={() => actions.toggleFavorite(summary)}
-        onDelete={() => actions.confirmDelete(summary, () => void navigate('/'))}
+        content={content}
+        marks={marks}
+        onEditHighlight={setEditingHighlight}
       />
-      <ReaderSettingsPanel open={settingsOpen} onOpenChange={setSettingsOpen} />
-      <div className="border-t border-line pt-6">
-        <ArticleBody article={summary} content={content} />
-      </div>
+      {/* Outside the text, so its words never count as article text. */}
+      <HighlightDialog
+        articleId={id}
+        highlight={highlights.data?.find((highlight) => highlight.id === editingHighlight)}
+        onClose={() => setEditingHighlight(null)}
+      />
     </article>
   )
 }
 
-/** The text once it is fetched; until then, why there is nothing to read yet. */
-function ArticleBody({
-  article,
-  content,
-}: {
+interface ArticleTextProps {
   article: ArticleSummary
-  content: ReturnType<typeof useArticleContent>
-}) {
-  if (article.status !== 'Ready') return <NotReady article={article} />
-  if (content.isPending) return <output>Loading the article…</output>
-  if (content.isError) return <ErrorAlert error={content.error} />
-  return <ArticleText article={article} content={content.data} />
+  content: ArticleContent
+  marks: TextMark[]
+  onEditHighlight: (highlightId: number) => void
 }
 
-/** The article in the reader's font, size and line width, resuming where reading stopped. */
-function ArticleText({ article, content }: { article: ArticleSummary; content: ArticleContent }) {
+/** The text once it is fetched; until then, why there is nothing to read yet. */
+function ArticleBody({
+  content,
+  ...text
+}: Omit<ArticleTextProps, 'content'> & { content: ReturnType<typeof useArticleContent> }) {
+  if (text.article.status !== 'Ready') return <NotReady article={text.article} />
+  if (content.isPending) return <output>Loading the article…</output>
+  if (content.isError) return <ErrorAlert error={content.error} />
+  return <ArticleText {...text} content={content.data} />
+}
+
+/**
+ * The article in the reader's font, size and line width, resuming where reading stopped. Selected text can be
+ * highlighted; a highlight opens for editing when clicked.
+ */
+function ArticleText({ article, content, marks, onEditHighlight }: ArticleTextProps) {
   const body = useRef<HTMLDivElement>(null)
   const settings = useReaderSettings().data ?? defaultSettings
   useReadingProgress(article, body)
+  useMarkActivation(body, onEditHighlight)
   return (
-    <div
-      ref={body}
-      lang={content.language ?? undefined}
-      data-font={settings.fontFamily.toLowerCase()}
-      style={{ fontSize: `${settings.fontSize}px`, maxWidth: `${settings.lineWidth}ch` }}
-      className="article-body"
-    >
-      <ArticleRenderer html={content.html} />
-    </div>
+    <>
+      <div
+        ref={body}
+        lang={content.language ?? undefined}
+        data-font={settings.fontFamily.toLowerCase()}
+        style={{ fontSize: `${settings.fontSize}px`, maxWidth: `${settings.lineWidth}ch` }}
+        className="article-body"
+      >
+        <ArticleRenderer html={content.html} marks={marks} />
+      </div>
+      <SelectionToolbar articleId={article.id} root={body} onAddNote={onEditHighlight} />
+    </>
   )
 }
 
@@ -134,9 +179,11 @@ function BackLink() {
         event.preventDefault()
         goBack()
       }}
-      className="self-start text-sm font-medium underline underline-offset-2"
+      className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium text-muted hover:bg-subtle hover:text-ink ${focusRing}`}
     >
-      ← Back
+      <ArrowLeft aria-hidden="true" className="size-5 sm:size-4" />
+      {/* Icon-only on narrow phones, where the toolbar needs the room. */}
+      <span className="sr-only sm:not-sr-only">Back</span>
     </Link>
   )
 }
