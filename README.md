@@ -43,6 +43,19 @@ npm run dev
 npm run lint && npm run typecheck && npm test
 ```
 
+### Changing the API
+
+The frontend's API types are generated from `backend/openapi.json`, which a backend test keeps in sync with the endpoints. After changing an endpoint or its request/response records:
+
+```sh
+cd backend
+UPDATE_OPENAPI=1 dotnet test --project tests/Lectern.Api.Tests -- --filter-class "*OpenApiDocumentTests"   # rewrites openapi.json
+cd ../frontend
+npm run api:types                                                                                         # regenerates src/api/schema.d.ts
+```
+
+CI fails when either file is out of date. (On PowerShell, set the variable with `$env:UPDATE_OPENAPI = '1'`.)
+
 ## Configuration
 
 Settings are environment variables (or `appsettings.json`).

@@ -1,8 +1,11 @@
+using System.Diagnostics;
 using Lectern.Api.Data;
 using Lectern.Api.Features.Articles;
 using Lectern.Api.Features.Auth;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using static Lectern.Api.ApiResults;
+using static Lectern.Api.Features.Articles.ArticleEndpoints;
 
 namespace Lectern.Api.Features.Tags;
 
@@ -26,16 +29,16 @@ public static class TagEndpoints
         var tags = app.MapGroup("/api/tags");
         tags.MapGet("/", ListAsync);
         tags.MapPost("/", CreateAsync);
-        tags.MapPatch("/{id:long}", RenameAsync);
+        tags.MapPatch("/{id:long}", RenameAsync).ProducesProblem(StatusCodes.Status409Conflict);
         tags.MapDelete("/{id:long}", DeleteAsync);
-        app.MapPut("/api/articles/{id:long}/tags", SetArticleTagsAsync);
+        app.MapPut("/api/articles/{id:long}/tags", SetArticleTagsAsync).ProducesProblem(StatusCodes.Status409Conflict);
     }
 
-    private static async Task<IResult> ListAsync(LecternDbContext db, CancellationToken cancellationToken) =>
-        Results.Ok(await ToSummaries(db.Tags.OrderBy(t => t.Name), db).ToListAsync(cancellationToken));
+    private static Task<List<TagSummary>> ListAsync(LecternDbContext db, CancellationToken cancellationToken) =>
+        ToSummaries(db.Tags.OrderBy(t => t.Name), db).ToListAsync(cancellationToken);
 
     /// <summary>201 with the new tag, or 200 with the existing one of that name: creating a tag twice is harmless.</summary>
-    private static async Task<IResult> CreateAsync(
+    private static async Task<Results<Created<TagSummary>, Ok<TagSummary>, ValidationProblem>> CreateAsync(
         TagRequest request, LecternDbContext db, ICurrentUser currentUser, CancellationToken cancellationToken)
     {
         if (CleanName(request.Name) is not { } name)
@@ -45,7 +48,7 @@ public static class TagEndpoints
 
         if (await FindByNameAsync(db, name, cancellationToken) is { } existing)
         {
-            return Results.Ok(await SummaryAsync(db, existing.Id, cancellationToken));
+            return TypedResults.Ok(await SummaryAsync(db, existing.Id, cancellationToken));
         }
 
         var tag = new Tag { UserId = currentUser.RequireUserId(), Name = name };
@@ -59,13 +62,14 @@ public static class TagEndpoints
             // A concurrent request created it first.
             db.ChangeTracker.Clear();
             var winner = await FindByNameAsync(db, name, cancellationToken) ?? throw new InvalidOperationException("The duplicate tag vanished.", error);
-            return Results.Ok(await SummaryAsync(db, winner.Id, cancellationToken));
+            return TypedResults.Ok(await SummaryAsync(db, winner.Id, cancellationToken));
         }
 
-        return Results.Created($"/api/tags/{tag.Id}", new TagSummary(tag.Id, tag.Name, ArticleCount: 0));
+        return TypedResults.Created($"/api/tags/{tag.Id}", new TagSummary(tag.Id, tag.Name, ArticleCount: 0));
     }
 
-    private static async Task<IResult> RenameAsync(long id, TagRequest request, LecternDbContext db, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<TagSummary>, ValidationProblem, NotFound, ProblemHttpResult>> RenameAsync(
+        long id, TagRequest request, LecternDbContext db, CancellationToken cancellationToken)
     {
         if (CleanName(request.Name) is not { } name)
         {
@@ -74,7 +78,7 @@ public static class TagEndpoints
 
         if (await db.Tags.SingleOrDefaultAsync(t => t.Id == id, cancellationToken) is not { } tag)
         {
-            return Results.NotFound();
+            return TypedResults.NotFound();
         }
 
         // Changing only the case of the name finds the tag itself, which is fine.
@@ -93,14 +97,21 @@ public static class TagEndpoints
             return NameTaken();
         }
 
-        return Results.Ok(await SummaryAsync(db, id, cancellationToken));
+        return TypedResults.Ok(await SummaryAsync(db, id, cancellationToken));
     }
 
     /// <summary>Also removes the tag from every article (cascading foreign key).</summary>
-    private static async Task<IResult> DeleteAsync(long id, LecternDbContext db, CancellationToken cancellationToken) =>
-        await db.Tags.Where(t => t.Id == id).ExecuteDeleteAsync(cancellationToken) == 1 ? Results.NoContent() : Results.NotFound();
+    private static async Task<Results<NoContent, NotFound>> DeleteAsync(long id, LecternDbContext db, CancellationToken cancellationToken)
+    {
+        if (await db.Tags.Where(t => t.Id == id).ExecuteDeleteAsync(cancellationToken) == 0)
+        {
+            return TypedResults.NotFound();
+        }
 
-    private static async Task<IResult> SetArticleTagsAsync(
+        return TypedResults.NoContent();
+    }
+
+    private static async Task<Results<Ok<ArticleSummary>, ValidationProblem, NotFound, ProblemHttpResult>> SetArticleTagsAsync(
         long id, SetArticleTagsRequest request, LecternDbContext db, CancellationToken cancellationToken)
     {
         if (request.TagIds is null)
@@ -116,7 +127,7 @@ public static class TagEndpoints
 
         if (await db.Articles.Include(a => a.ArticleTags).SingleOrDefaultAsync(a => a.Id == id, cancellationToken) is not { } article)
         {
-            return Results.NotFound();
+            return TypedResults.NotFound();
         }
 
         // Another user's tag ids are invisible here, so they count as unknown.
@@ -144,7 +155,7 @@ public static class TagEndpoints
             return Conflict("The article's tags changed at the same time. Reload it and try again.");
         }
 
-        return Results.Ok(await ArticleEndpoints.FindSummaryAsync(db, id, cancellationToken));
+        return TypedResults.Ok(await ArticleEndpoints.FindSummaryAsync(db, id, cancellationToken) ?? throw new UnreachableException());
     }
 
     /// <summary>Projects last: EF can't translate filters on the TagSummary constructor.</summary>
@@ -165,7 +176,7 @@ public static class TagEndpoints
         return string.IsNullOrEmpty(trimmed) || trimmed.Length > Tag.MaxNameLength || trimmed.Any(char.IsControl) ? null : trimmed;
     }
 
-    private static IResult InvalidName() => Invalid("name", $"Give the tag a name of 1 to {Tag.MaxNameLength} characters.");
+    private static ValidationProblem InvalidName() => Invalid("name", $"Give the tag a name of 1 to {Tag.MaxNameLength} characters.");
 
-    private static IResult NameTaken() => Conflict("You already have a tag with that name.");
+    private static ProblemHttpResult NameTaken() => Conflict("You already have a tag with that name.");
 }

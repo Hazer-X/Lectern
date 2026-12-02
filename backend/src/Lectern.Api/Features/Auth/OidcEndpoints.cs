@@ -16,7 +16,8 @@ public static class OidcEndpoints
 
     public static void MapOidcEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/auth/oidc").AllowAnonymous();
+        // Full-page browser redirects, not calls the client makes with fetch: left out of the OpenAPI document.
+        var group = app.MapGroup("/api/auth/oidc").AllowAnonymous().ExcludeFromDescription();
         group.MapGet("/login", LoginAsync);
         group.MapGet("/complete", CompleteAsync);
     }

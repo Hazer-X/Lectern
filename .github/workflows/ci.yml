@@ -44,8 +44,12 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          cache-dependency-path: |
+            frontend/package-lock.json
+            frontend/tools/api-types/package-lock.json
       - run: npm ci
+      - name: Generated API types match backend/openapi.json
+        run: npm run api:types && git diff --exit-code -- src/api/schema.d.ts
       - run: npm run lint
       - run: npm run format:check
       - run: npm run typecheck

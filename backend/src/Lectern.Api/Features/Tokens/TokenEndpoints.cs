@@ -1,5 +1,6 @@
 using Lectern.Api.Data;
 using Lectern.Api.Features.Auth;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
 namespace Lectern.Api.Features.Tokens;
@@ -29,7 +30,7 @@ public static class TokenEndpoints
             .Select(t => new TokenResponse(t.Id, t.Name, t.CreatedAt, t.LastUsedAt))
             .ToListAsync(cancellationToken);
 
-    private static async Task<IResult> CreateAsync(
+    private static async Task<Results<Ok<CreatedTokenResponse>, ValidationProblem>> CreateAsync(
         CreateTokenRequest request, LecternDbContext db, ICurrentUser currentUser, CancellationToken cancellationToken)
     {
         var name = request.Name?.Trim();
@@ -42,10 +43,17 @@ public static class TokenEndpoints
         var token = new ApiToken { UserId = currentUser.RequireUserId(), Name = name, TokenHash = hash, CreatedAt = DateTimeOffset.UtcNow };
         db.ApiTokens.Add(token);
         await db.SaveChangesAsync(cancellationToken);
-        return Results.Ok(new CreatedTokenResponse(token.Id, token.Name, secret));
+        return TypedResults.Ok(new CreatedTokenResponse(token.Id, token.Name, secret));
     }
 
     /// <summary>Deleting the row revokes the token immediately. Another user's token id looks like a missing one.</summary>
-    private static async Task<IResult> RevokeAsync(long id, LecternDbContext db, CancellationToken cancellationToken) =>
-        await db.ApiTokens.Where(t => t.Id == id).ExecuteDeleteAsync(cancellationToken) == 0 ? Results.NotFound() : Results.NoContent();
+    private static async Task<Results<NoContent, NotFound>> RevokeAsync(long id, LecternDbContext db, CancellationToken cancellationToken)
+    {
+        if (await db.ApiTokens.Where(t => t.Id == id).ExecuteDeleteAsync(cancellationToken) == 0)
+        {
+            return TypedResults.NotFound();
+        }
+
+        return TypedResults.NoContent();
+    }
 }

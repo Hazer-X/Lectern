@@ -1,17 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, api, resetAntiforgeryToken } from '../../api/client'
+import type { Schemas } from '../../api/types'
 
-export interface User {
-  id: string
-  userName: string
-  isAdmin: boolean
-}
+export type User = Schemas['UserResponse']
 
-export interface AuthOptions {
-  registrationOpen: boolean
-  /** Null unless the server has single sign-on configured. */
-  oidc: { displayName: string } | null
-}
+/** `oidc` is null unless the server has single sign-on configured. */
+export type AuthOptions = Schemas['AuthOptionsResponse']
 
 export interface Credentials {
   userName: string

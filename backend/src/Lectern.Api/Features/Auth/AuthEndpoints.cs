@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 
 namespace Lectern.Api.Features.Auth;
@@ -23,8 +24,14 @@ public static class AuthEndpoints
         var group = app.MapGroup("/api/auth");
         group.MapGet("/antiforgery", GetAntiforgeryToken).AllowAnonymous();
         group.MapGet("/options", GetOptionsAsync).AllowAnonymous();
-        group.MapPost("/register", RegisterAsync).AllowAnonymous().RequireRateLimiting(AuthSetup.AuthRateLimitPolicy);
-        group.MapPost("/login", LoginAsync).AllowAnonymous().RequireRateLimiting(AuthSetup.AuthRateLimitPolicy);
+        group.MapPost("/register", RegisterAsync)
+            .AllowAnonymous()
+            .RequireRateLimiting(AuthSetup.AuthRateLimitPolicy)
+            .ProducesProblem(StatusCodes.Status403Forbidden);
+        group.MapPost("/login", LoginAsync)
+            .AllowAnonymous()
+            .RequireRateLimiting(AuthSetup.AuthRateLimitPolicy)
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
         group.MapPost("/logout", LogoutAsync);
         group.MapGet("/me", MeAsync);
     }
@@ -39,7 +46,7 @@ public static class AuthEndpoints
             RegistrationOpen: await registration.IsOpenAsync(cancellationToken),
             Oidc: await schemes.GetSchemeAsync(OidcEndpoints.Scheme) is { } oidc ? new OidcProviderResponse(oidc.DisplayName ?? oidc.Name) : null);
 
-    private static async Task<IResult> RegisterAsync(
+    private static async Task<Results<Ok<UserResponse>, ValidationProblem, ProblemHttpResult>> RegisterAsync(
         RegisterRequest request,
         UserRegistration registration,
         UserManager<AppUser> users,
@@ -56,15 +63,17 @@ public static class AuthEndpoints
         {
             case RegistrationResult.Created created:
                 await signIn.SignInAsync(created.User, isPersistent: false);
-                return Results.Ok(new UserResponse(created.User.Id, created.User.UserName!, created.IsAdmin));
+                return TypedResults.Ok(new UserResponse(created.User.Id, created.User.UserName!, created.IsAdmin));
             case RegistrationResult.Invalid invalid:
-                return Results.ValidationProblem(invalid.Errors.GroupBy(e => e.Code).ToDictionary(g => g.Key, g => g.Select(e => e.Description).ToArray()));
+                return TypedResults.ValidationProblem(
+                    invalid.Errors.GroupBy(e => e.Code).ToDictionary(g => g.Key, g => g.Select(e => e.Description).ToArray()));
             default:
-                return Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: "Registration is closed.");
+                return TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden, title: "Registration is closed.");
         }
     }
 
-    private static async Task<IResult> LoginAsync(LoginRequest request, UserManager<AppUser> users, SignInManager<AppUser> signIn)
+    private static async Task<Results<Ok<UserResponse>, ProblemHttpResult>> LoginAsync(
+        LoginRequest request, UserManager<AppUser> users, SignInManager<AppUser> signIn)
     {
         var password = request.Password ?? string.Empty;
         var user = string.IsNullOrWhiteSpace(request.UserName) ? null : await users.FindByNameAsync(request.UserName.Trim());
@@ -79,21 +88,33 @@ public static class AuthEndpoints
 
         // Wrong passwords count towards lockout. Locked-out and wrong-password answers look the same.
         var result = await signIn.PasswordSignInAsync(user, password, request.RememberMe, lockoutOnFailure: true);
-        return result.Succeeded ? Results.Ok(await ToResponseAsync(user, users)) : InvalidLogin();
+        if (!result.Succeeded)
+        {
+            return InvalidLogin();
+        }
+
+        return TypedResults.Ok(await ToResponseAsync(user, users));
     }
 
-    private static async Task<IResult> LogoutAsync(SignInManager<AppUser> signIn)
+    private static async Task<NoContent> LogoutAsync(SignInManager<AppUser> signIn)
     {
         await signIn.SignOutAsync();
-        return Results.NoContent();
+        return TypedResults.NoContent();
     }
 
-    private static async Task<IResult> MeAsync(HttpContext context, UserManager<AppUser> users) =>
-        await users.GetUserAsync(context.User) is { } user ? Results.Ok(await ToResponseAsync(user, users)) : Results.Unauthorized();
+    private static async Task<Results<Ok<UserResponse>, UnauthorizedHttpResult>> MeAsync(HttpContext context, UserManager<AppUser> users)
+    {
+        if (await users.GetUserAsync(context.User) is not { } user)
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        return TypedResults.Ok(await ToResponseAsync(user, users));
+    }
 
     private static async Task<UserResponse> ToResponseAsync(AppUser user, UserManager<AppUser> users) =>
         new(user.Id, user.UserName!, await users.IsInRoleAsync(user, AuthSetup.AdminRole));
 
-    private static IResult InvalidLogin() =>
-        Results.Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Invalid username or password.");
+    private static ProblemHttpResult InvalidLogin() =>
+        TypedResults.Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Invalid username or password.");
 }

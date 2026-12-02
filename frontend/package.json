@@ -15,7 +15,8 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "api:types": "npm ci --prefix tools/api-types --no-audit --no-fund && npm exec --prefix tools/api-types -- openapi-typescript ../backend/openapi.json --output src/api/schema.d.ts && prettier --write src/api/schema.d.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.4",

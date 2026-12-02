@@ -1,0 +1,9 @@
+{
+  "name": "lectern-api-types",
+  "private": true,
+  "description": "Generates src/api/schema.d.ts from backend/openapi.json. Separate because openapi-typescript needs the TypeScript 5 compiler API, which TypeScript 7 no longer has.",
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  }
+}

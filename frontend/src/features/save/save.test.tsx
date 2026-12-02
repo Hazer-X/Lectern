@@ -24,6 +24,7 @@ function summary(overrides: Partial<ArticleSummary>): ArticleSummary {
     savedAt: '2026-12-02T10:00:00Z',
     isArchived: false,
     isFavorite: false,
+    tags: [],
     ...overrides,
   }
 }

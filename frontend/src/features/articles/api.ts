@@ -1,24 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../api/client'
+import type { Schemas } from '../../api/types'
 
-export type ArticleStatus = 'Pending' | 'Fetching' | 'Ready' | 'Failed'
-
-/** An article without its body (the Api's ArticleSummary). */
-export interface ArticleSummary {
-  id: number
-  url: string
-  status: ArticleStatus
-  /** Why the last fetch failed; also set while a retry is scheduled. */
-  failureReason: string | null
-  title: string | null
-  siteName: string | null
-  excerpt: string | null
-  leadImageUrl: string | null
-  readingMinutes: number | null
-  savedAt: string
-  isArchived: boolean
-  isFavorite: boolean
-}
+/** An article without its body. `failureReason` is also set while a retry is scheduled. */
+export type ArticleSummary = Schemas['ArticleSummary']
 
 const pollInterval = 1500
 
@@ -36,7 +21,10 @@ export function useSaveArticle() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (url: string) =>
-      api<ArticleSummary>('/api/articles', { method: 'POST', body: { url } }),
+      api<ArticleSummary>('/api/articles', {
+        method: 'POST',
+        body: { url } satisfies Schemas['SaveArticleRequest'],
+      }),
     onSuccess: (article) => queryClient.setQueryData(articleKey(article.id), article),
   })
 }
