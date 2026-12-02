@@ -2,7 +2,6 @@ using Lectern.Api.Data;
 using Lectern.Api.Features.Auth;
 using Lectern.Api.Features.Fetching;
 using Microsoft.EntityFrameworkCore;
-using MySqlConnector;
 
 namespace Lectern.Api.Features.Articles;
 
@@ -55,7 +54,7 @@ public sealed class ArticleSaver(LecternDbContext db, ICurrentUser currentUser, 
 
                 return article;
             }
-            catch (DbUpdateException error) when (attempt == 0 && error.InnerException is MySqlException { ErrorCode: MySqlErrorCode.DuplicateKeyEntry })
+            catch (DbUpdateException error) when (attempt == 0 && DbErrors.IsDuplicateKey(error))
             {
                 // The same link was saved by a concurrent request; that row exists now, so update it instead.
                 db.ChangeTracker.Clear();

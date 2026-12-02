@@ -3,6 +3,7 @@ using System.Linq.Expressions;
 using Lectern.Api.Data;
 using Lectern.Api.Features.Auth;
 using Microsoft.EntityFrameworkCore;
+using static Lectern.Api.ApiResults;
 
 namespace Lectern.Api.Features.Articles;
 
@@ -36,15 +37,22 @@ public static class ArticleEndpoints
         int? ReadingMinutes,
         DateTimeOffset SavedAt,
         bool IsArchived,
-        bool IsFavorite);
+        bool IsFavorite,
+        IReadOnlyList<TagRef> Tags);
+
+    /// <summary>A tag on an article.</summary>
+    public sealed record TagRef(long Id, string Name);
 
     /// <summary>One page of a list. <see cref="NextCursor"/> is null on the last page.</summary>
     public sealed record ArticlePage(IReadOnlyList<ArticleSummary> Items, string? NextCursor);
 
     private static readonly Expression<Func<Article, ArticleSummary>> ToSummary = a => new ArticleSummary(
-        a.Id, a.Url, a.Status, a.FailureReason, a.Title, a.SiteName, a.Excerpt, a.LeadImageUrl, a.ReadingMinutes, a.SavedAt, a.IsArchived, a.IsFavorite);
+        a.Id, a.Url, a.Status, a.FailureReason, a.Title, a.SiteName, a.Excerpt, a.LeadImageUrl, a.ReadingMinutes, a.SavedAt, a.IsArchived, a.IsFavorite,
+        a.ArticleTags.OrderBy(t => t.Tag!.Name).Select(t => new TagRef(t.TagId, t.Tag!.Name)).ToList());
 
-    private static readonly Func<Article, ArticleSummary> ToSummaryCompiled = ToSummary.Compile();
+    /// <summary>The article as every endpoint returns it, read back from the database; null if the user has no such article.</summary>
+    internal static Task<ArticleSummary?> FindSummaryAsync(LecternDbContext db, long id, CancellationToken cancellationToken) =>
+        db.Articles.Where(a => a.Id == id).Select(ToSummary).SingleOrDefaultAsync(cancellationToken);
 
     public static void MapArticleEndpoints(this IEndpointRouteBuilder app)
     {
@@ -60,8 +68,9 @@ public static class ArticleEndpoints
         group.MapDelete("/{id:long}", DeleteAsync);
     }
 
-    /// <summary>202 while the article waits to be fetched; 200 when the link was already saved and fetched.</summary>
-    private static async Task<IResult> SaveAsync(SaveArticleRequest request, ArticleSaver saver, CancellationToken cancellationToken)
+    /// <summary>202 while the article waits to be fetched; 200 when the link was already saved and fetched (or failed).</summary>
+    private static async Task<IResult> SaveAsync(
+        SaveArticleRequest request, ArticleSaver saver, LecternDbContext db, CancellationToken cancellationToken)
     {
         if (UrlNormalizer.Normalize(request.Url) is not { } url)
         {
@@ -69,15 +78,22 @@ public static class ArticleEndpoints
         }
 
         var article = await saver.SaveAsync(url, cancellationToken);
-        var summary = ToSummaryCompiled(article);
-        return article.Status == ArticleStatus.Pending ? Results.Accepted($"/api/articles/{article.Id}", summary) : Results.Ok(summary);
+        var summary = await FindSummaryAsync(db, article.Id, cancellationToken) ?? throw new UnreachableException();
+        // The worker may already have claimed it, so Fetching also means "not ready yet".
+        return summary.Status is ArticleStatus.Pending or ArticleStatus.Fetching
+            ? Results.Accepted($"/api/articles/{summary.Id}", summary)
+            : Results.Ok(summary);
     }
 
-    /// <summary>Newest saved first, one page at a time. <paramref name="q"/> searches title, byline and body text.</summary>
+    /// <summary>
+    /// Newest saved first, one page at a time. <paramref name="tag"/> keeps articles with that tag;
+    /// <paramref name="q"/> searches title, byline and body text.
+    /// </summary>
     private static async Task<IResult> ListAsync(
         LecternDbContext db,
         CancellationToken cancellationToken,
         string? view = null,
+        long? tag = null,
         string? q = null,
         string? cursor = null,
         int limit = DefaultPageSize)
@@ -106,6 +122,11 @@ public static class ArticleEndpoints
             ArticleView.Inbox => db.Articles.Where(a => !a.IsArchived),
             _ => throw new UnreachableException(),
         };
+
+        if (tag is { } tagId)
+        {
+            articles = articles.Where(a => a.ArticleTags.Any(t => t.TagId == tagId));
+        }
 
         if (FullTextQuery.From(q) is { } match)
         {
@@ -140,9 +161,7 @@ public static class ArticleEndpoints
     }
 
     private static async Task<IResult> GetAsync(long id, LecternDbContext db, CancellationToken cancellationToken) =>
-        await db.Articles.Where(a => a.Id == id).Select(ToSummary).SingleOrDefaultAsync(cancellationToken) is { } summary
-            ? Results.Ok(summary)
-            : Results.NotFound();
+        await FindSummaryAsync(db, id, cancellationToken) is { } summary ? Results.Ok(summary) : Results.NotFound();
 
     private static async Task<IResult> UpdateAsync(
         long id, UpdateArticleRequest request, LecternDbContext db, CancellationToken cancellationToken)
@@ -155,7 +174,7 @@ public static class ArticleEndpoints
         article.IsArchived = request.IsArchived ?? article.IsArchived;
         article.IsFavorite = request.IsFavorite ?? article.IsFavorite;
         await db.SaveChangesAsync(cancellationToken);
-        return Results.Ok(ToSummaryCompiled(article));
+        return Results.Ok(await FindSummaryAsync(db, id, cancellationToken));
     }
 
     /// <summary>Its content, tags and highlights go with it (cascading foreign keys).</summary>
@@ -163,7 +182,4 @@ public static class ArticleEndpoints
         await db.Articles.Where(a => a.Id == id).ExecuteDeleteAsync(cancellationToken) == 1
             ? Results.NoContent()
             : Results.NotFound();
-
-    private static IResult Invalid(string field, string message) =>
-        Results.ValidationProblem(new Dictionary<string, string[]> { [field] = [message] });
 }

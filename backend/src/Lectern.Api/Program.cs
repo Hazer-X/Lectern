@@ -4,6 +4,7 @@ using Lectern.Api.Features.Articles;
 using Lectern.Api.Features.Auth;
 using Lectern.Api.Features.Fetching;
 using Lectern.Api.Features.Health;
+using Lectern.Api.Features.Tags;
 using Lectern.Api.Features.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -35,5 +36,6 @@ app.MapAuthEndpoints();
 app.MapOidcEndpoints();
 app.MapTokenEndpoints();
 app.MapArticleEndpoints();
+app.MapTagEndpoints();
 
 app.Run();

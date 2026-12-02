@@ -1,5 +1,6 @@
 using Lectern.Api.Data;
 using Lectern.Api.Features.Imports;
+using Lectern.Api.Features.Tags;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -62,6 +63,8 @@ public sealed class Article : IUserOwned
 
     /// <summary>The body lives in its own table so list queries never load it.</summary>
     public ArticleContent? Content { get; set; }
+
+    public ICollection<ArticleTag> ArticleTags { get; } = [];
 }
 
 public sealed class ArticleContent : IUserOwned

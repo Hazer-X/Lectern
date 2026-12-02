@@ -48,7 +48,7 @@ public static class AuthEndpoints
     {
         if (string.IsNullOrWhiteSpace(request.UserName) || string.IsNullOrEmpty(request.Password))
         {
-            return Results.ValidationProblem(new Dictionary<string, string[]> { ["credentials"] = ["Username and password are required."] });
+            return ApiResults.Invalid("credentials", "Username and password are required.");
         }
 
         var password = request.Password;

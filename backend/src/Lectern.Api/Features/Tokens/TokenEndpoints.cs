@@ -35,10 +35,7 @@ public static class TokenEndpoints
         var name = request.Name?.Trim();
         if (string.IsNullOrEmpty(name) || name.Length > MaxNameLength)
         {
-            return Results.ValidationProblem(new Dictionary<string, string[]>
-            {
-                ["name"] = [$"A name of 1 to {MaxNameLength} characters is required."],
-            });
+            return ApiResults.Invalid("name", $"A name of 1 to {MaxNameLength} characters is required.");
         }
 
         var (secret, hash) = ApiTokenSecret.Create();
