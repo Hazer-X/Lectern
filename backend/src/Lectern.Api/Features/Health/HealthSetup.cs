@@ -1,6 +1,7 @@
 using Grpc.Core;
 using Grpc.Health.V1;
 using Lectern.Api.Data;
+using Lectern.Api.Features.Fetching;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using FetcherHealthClient = Grpc.Health.V1.Health.HealthClient;
@@ -14,9 +15,7 @@ public static class HealthSetup
 
     public static IServiceCollection AddLecternHealth(this IServiceCollection services)
     {
-        services.AddGrpcClient<FetcherHealthClient>((provider, options) =>
-            options.Address = new Uri(provider.GetRequiredService<IConfiguration>()["Fetcher:Address"]
-                ?? throw new InvalidOperationException("Fetcher:Address is not configured.")));
+        services.AddGrpcClient<FetcherHealthClient>((provider, options) => options.Address = FetchQueueSetup.FetcherAddress(provider));
 
         services.AddHealthChecks()
             .AddCheck<DatabaseHealthCheck>("database", tags: [ReadinessTag])

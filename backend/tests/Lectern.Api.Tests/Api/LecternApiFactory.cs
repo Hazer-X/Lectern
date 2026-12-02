@@ -33,6 +33,8 @@ public sealed class LecternApiFactory : WebApplicationFactory<Program>
             [$"ConnectionStrings:{DatabaseSetup.ConnectionStringName}"] = connectionString,
             // High by default so tests don't trip the login rate limit; RateLimitTests lowers it.
             ["Auth:AttemptsPerMinute"] = "1000",
+            // Off by default so saved articles stay Pending; FetchQueueWorkerTests turns it on with a fake Fetcher.
+            ["FetchQueue:Enabled"] = "false",
         };
         foreach (var (key, value) in settings)
         {

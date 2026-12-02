@@ -13,6 +13,18 @@ public enum ArticleStatus
     Failed,
 }
 
+/// <summary>Column sizes of <see cref="Article"/>, shared by the mapping and the code that fills the columns.</summary>
+public static class ArticleLimits
+{
+    public const int Url = UrlNormalizer.MaxLength;
+    public const int Title = 512;
+    public const int Byline = 256;
+    public const int SiteName = 256;
+    public const int Excerpt = 1024;
+    public const int Language = 16;
+    public const int FailureReason = 512;
+}
+
 public sealed class Article : IUserOwned
 {
     public long Id { get; set; }
@@ -70,17 +82,17 @@ internal sealed class ArticleConfiguration : IEntityTypeConfiguration<Article>
 {
     public void Configure(EntityTypeBuilder<Article> builder)
     {
-        builder.Property(a => a.Url).HasMaxLength(2048);
-        builder.Property(a => a.CanonicalUrl).HasMaxLength(2048);
+        builder.Property(a => a.Url).HasMaxLength(ArticleLimits.Url);
+        builder.Property(a => a.CanonicalUrl).HasMaxLength(ArticleLimits.Url);
         builder.Property(a => a.UrlHash).HasMaxLength(32).IsFixedLength();
-        builder.Property(a => a.Title).HasMaxLength(512);
-        builder.Property(a => a.Byline).HasMaxLength(256);
-        builder.Property(a => a.SiteName).HasMaxLength(256);
-        builder.Property(a => a.Excerpt).HasMaxLength(1024);
-        builder.Property(a => a.LeadImageUrl).HasMaxLength(2048);
-        builder.Property(a => a.Language).HasMaxLength(16);
+        builder.Property(a => a.Title).HasMaxLength(ArticleLimits.Title);
+        builder.Property(a => a.Byline).HasMaxLength(ArticleLimits.Byline);
+        builder.Property(a => a.SiteName).HasMaxLength(ArticleLimits.SiteName);
+        builder.Property(a => a.Excerpt).HasMaxLength(ArticleLimits.Excerpt);
+        builder.Property(a => a.LeadImageUrl).HasMaxLength(ArticleLimits.Url);
+        builder.Property(a => a.Language).HasMaxLength(ArticleLimits.Language);
         builder.Property(a => a.Status).HasConversion<string>().HasMaxLength(16);
-        builder.Property(a => a.FailureReason).HasMaxLength(512);
+        builder.Property(a => a.FailureReason).HasMaxLength(ArticleLimits.FailureReason);
 
         // Target for the composite foreign keys of child tables: a child row can only point at its own user's article.
         builder.HasAlternateKey(a => new { a.UserId, a.Id });

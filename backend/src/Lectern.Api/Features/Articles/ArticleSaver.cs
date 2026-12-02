@@ -1,5 +1,6 @@
 using Lectern.Api.Data;
 using Lectern.Api.Features.Auth;
+using Lectern.Api.Features.Fetching;
 using Microsoft.EntityFrameworkCore;
 using MySqlConnector;
 
@@ -9,7 +10,7 @@ namespace Lectern.Api.Features.Articles;
 /// Saves a link for the current user. A link that's already saved is moved back to the Inbox instead of duplicated,
 /// and re-queued if its last fetch failed.
 /// </summary>
-public sealed class ArticleSaver(LecternDbContext db, ICurrentUser currentUser, TimeProvider clock)
+public sealed class ArticleSaver(LecternDbContext db, ICurrentUser currentUser, TimeProvider clock, FetchQueueSignal fetchQueue)
 {
     public async Task<Article> SaveAsync(Uri normalizedUrl, CancellationToken cancellationToken)
     {
@@ -47,6 +48,11 @@ public sealed class ArticleSaver(LecternDbContext db, ICurrentUser currentUser, 
             try
             {
                 await db.SaveChangesAsync(cancellationToken);
+                if (article.Status == ArticleStatus.Pending)
+                {
+                    fetchQueue.Notify();
+                }
+
                 return article;
             }
             catch (DbUpdateException error) when (attempt == 0 && error.InnerException is MySqlException { ErrorCode: MySqlErrorCode.DuplicateKeyEntry })
