@@ -1,33 +1,22 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { describe, expect, test } from 'vitest'
 import { fakeApi, json } from '../../test/fakeApi'
+import { article, signedIn } from '../../test/fixtures'
 import { renderApp } from '../../test/renderApp'
 import type { ArticleSummary } from '../articles/api'
 import { bookmarkletCode } from './bookmarklet'
 import { extractSharedUrl } from './extractSharedUrl'
 
-const signedIn = {
-  'GET /api/auth/me': () => json(200, { id: '1', userName: 'alice', isAdmin: true }),
-}
-
-function summary(overrides: Partial<ArticleSummary>): ArticleSummary {
-  return {
-    id: 7,
+/** A just-saved link: not fetched yet, so no title or site. */
+const summary = (overrides: Partial<ArticleSummary>) =>
+  article(7, {
     url: 'https://example.com/post',
     status: 'Pending',
-    failureReason: null,
     title: null,
     siteName: null,
-    excerpt: null,
-    leadImageUrl: null,
     readingMinutes: null,
-    savedAt: '2026-12-02T10:00:00Z',
-    isArchived: false,
-    isFavorite: false,
-    tags: [],
     ...overrides,
-  }
-}
+  })
 
 describe('extractSharedUrl', () => {
   test.each([

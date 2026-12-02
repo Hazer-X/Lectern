@@ -1,5 +1,7 @@
+import { useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { isBeingFetched, type ArticleSummary } from '../articles/api'
+import { TagEditor } from '../tags/TagEditor'
 
 const actionClass =
   'rounded border border-slate-400 px-3 py-1 text-sm focus:outline-2 focus:outline-offset-2 focus:outline-slate-900'
@@ -13,6 +15,15 @@ interface ArticleCardProps {
 
 export function ArticleCard({ article, onArchive, onFavorite, onDelete }: ArticleCardProps) {
   const name = article.title ?? article.url
+  const editorId = useId()
+  const [editingTags, setEditingTags] = useState(false)
+  const editTagsButton = useRef<HTMLButtonElement>(null)
+
+  // The editor's own buttons disappear with it, so focus goes back to the button that opened it.
+  const closeTagEditor = () => {
+    setEditingTags(false)
+    editTagsButton.current?.focus()
+  }
   const details = [
     article.siteName,
     article.readingMinutes ? `${article.readingMinutes} min read` : null,
@@ -66,6 +77,17 @@ export function ArticleCard({ article, onArchive, onFavorite, onDelete }: Articl
           {article.isFavorite ? '★ Favorite' : '☆ Favorite'}
         </button>
         <button
+          ref={editTagsButton}
+          type="button"
+          onClick={() => setEditingTags((open) => !open)}
+          aria-expanded={editingTags}
+          aria-controls={editorId}
+          aria-label={`Edit tags of “${name}”`}
+          className={actionClass}
+        >
+          Edit tags
+        </button>
+        <button
           type="button"
           onClick={onDelete}
           aria-label={`Delete “${name}”`}
@@ -74,6 +96,11 @@ export function ArticleCard({ article, onArchive, onFavorite, onDelete }: Articl
           Delete
         </button>
       </div>
+      {editingTags && (
+        <div id={editorId}>
+          <TagEditor article={article} onDone={closeTagEditor} />
+        </div>
+      )}
     </article>
   )
 }

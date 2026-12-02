@@ -6,6 +6,7 @@ import { RegisterPage } from './features/auth/RegisterPage'
 import { SignedInLayout } from './features/auth/SignedInLayout'
 import { LibraryPage } from './features/library/LibraryPage'
 import { SavePage } from './features/save/SavePage'
+import { TagsPage } from './features/tags/TagsPage'
 
 export const routes: RouteObject[] = [
   {
@@ -20,6 +21,7 @@ export const routes: RouteObject[] = [
           { index: true, element: <LibraryPage key="inbox" view="inbox" /> },
           { path: '/archive', element: <LibraryPage key="archive" view="archive" /> },
           { path: '/favorites', element: <LibraryPage key="favorites" view="favorites" /> },
+          { path: '/tags', element: <TagsPage /> },
           { path: '/save', element: <SavePage /> },
           { path: '*', element: <NotFoundPage /> },
         ],

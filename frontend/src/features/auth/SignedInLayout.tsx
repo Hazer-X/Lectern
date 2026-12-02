@@ -38,6 +38,7 @@ const navLinks = [
   { to: '/', label: 'Inbox' },
   { to: '/archive', label: 'Archive' },
   { to: '/favorites', label: 'Favorites' },
+  { to: '/tags', label: 'Tags' },
   { to: '/save', label: 'Save a link' },
 ]
 

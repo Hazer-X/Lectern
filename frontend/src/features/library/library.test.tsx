@@ -1,31 +1,9 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { fakeApi, json, type RecordedCall } from '../../test/fakeApi'
+import { article, signedIn } from '../../test/fixtures'
 import { renderApp } from '../../test/renderApp'
 import type { ArticleSummary } from '../articles/api'
-
-const signedIn = {
-  'GET /api/auth/me': () => json(200, { id: '1', userName: 'alice', isAdmin: true }),
-}
-
-function article(id: number, overrides: Partial<ArticleSummary> = {}): ArticleSummary {
-  return {
-    id,
-    url: `https://example.com/${id}`,
-    status: 'Ready',
-    failureReason: null,
-    title: `Post ${id}`,
-    siteName: 'Example',
-    excerpt: null,
-    leadImageUrl: null,
-    readingMinutes: 4,
-    savedAt: '2026-12-01T10:00:00Z',
-    isArchived: false,
-    isFavorite: false,
-    tags: [],
-    ...overrides,
-  }
-}
 
 const searchOf = (call: RecordedCall) => new URL(call.path, 'http://lectern.test').searchParams
 

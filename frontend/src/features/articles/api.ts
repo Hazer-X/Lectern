@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-query'
 import { api } from '../../api/client'
 import type { Schemas } from '../../api/types'
+import { refreshTags } from '../tags/api'
 import { articleKeys, changeCachedArticle, type ArticleFilters } from './cache'
 
 /** An article without its body. `failureReason` is also set while a retry is scheduled. */
@@ -109,6 +110,24 @@ export function useDeleteArticle() {
     },
     onError: (_error, _id, onMutateResult) => onMutateResult?.restore(),
     onSettled: () => refreshLists(queryClient),
+  })
+}
+
+/** Replaces the article's tags with `tagIds`. Not optimistic: the editor waits for the server's answer. */
+export function useSetArticleTags() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, tagIds }: { id: number; tagIds: number[] }) =>
+      api<ArticleSummary>(`/api/articles/${id}/tags`, {
+        method: 'PUT',
+        body: { tagIds } satisfies Schemas['SetArticleTagsRequest'],
+      }),
+    onSuccess: (article) => {
+      changeCachedArticle(queryClient, article.id, () => article)
+      // Tag filters and tag counts may have changed.
+      refreshLists(queryClient)
+      refreshTags(queryClient)
+    },
   })
 }
 
