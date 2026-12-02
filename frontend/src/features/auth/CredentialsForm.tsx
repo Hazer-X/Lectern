@@ -1,6 +1,7 @@
 import type { FormEvent, ReactNode } from 'react'
-import { errorMessage } from '../../api/client'
 import { AppShell } from '../../components/AppShell'
+import { ErrorAlert } from '../../components/ErrorAlert'
+import { primaryButtonClass } from '../../components/styles'
 import { TextField } from '../../components/TextField'
 import type { Credentials } from './api'
 
@@ -36,14 +37,7 @@ export function CredentialsForm(props: CredentialsFormProps) {
       <div className="mx-auto max-w-sm">
         <h1 className="text-2xl font-semibold">{props.title}</h1>
         <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
-          {props.error != null && (
-            <p
-              role="alert"
-              className="rounded border border-red-700 bg-red-50 px-3 py-2 text-red-800"
-            >
-              {errorMessage(props.error)}
-            </p>
-          )}
+          {props.error != null && <ErrorAlert error={props.error} />}
           <TextField label="Username" name="userName" autoComplete="username" required />
           <TextField
             label="Password"
@@ -58,7 +52,7 @@ export function CredentialsForm(props: CredentialsFormProps) {
           <button
             type="submit"
             disabled={props.pending || props.submitDisabled}
-            className="rounded bg-slate-900 px-4 py-2 font-medium text-white focus:outline-2 focus:outline-offset-2 focus:outline-slate-900 disabled:opacity-60"
+            className={primaryButtonClass}
           >
             {props.pending ? props.pendingLabel : props.submitLabel}
           </button>
