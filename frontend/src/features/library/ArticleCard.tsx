@@ -23,15 +23,15 @@ export function ArticleCard({ article, ...actions }: ArticleCardProps) {
           {articleName(article)}
         </Link>
       </h2>
-      {details.length > 0 && <p className="text-sm text-slate-700">{details.join(' · ')}</p>}
-      {article.excerpt && <p className="text-slate-800">{article.excerpt}</p>}
+      {details.length > 0 && <p className="text-sm text-muted">{details.join(' · ')}</p>}
+      {article.excerpt && <p>{article.excerpt}</p>}
       {article.tags.length > 0 && (
         <ul aria-label="Tags" className="flex flex-wrap gap-2">
           {article.tags.map((tag) => (
             <li key={tag.id}>
               <Link
                 to={`?tag=${tag.id}`}
-                className="rounded bg-slate-100 px-2 py-0.5 text-sm text-slate-800 hover:bg-slate-200"
+                className="rounded bg-subtle px-2 py-0.5 text-sm hover:bg-line"
               >
                 {tag.name}
               </Link>

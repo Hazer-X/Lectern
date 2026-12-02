@@ -1,9 +1,7 @@
 import { useId, useRef, useState } from 'react'
+import { smallButtonClass } from '../../components/styles'
 import { TagEditor } from '../tags/TagEditor'
 import { articleName, type ArticleSummary } from './api'
-
-const actionClass =
-  'rounded border border-slate-400 px-3 py-1 text-sm focus:outline-2 focus:outline-offset-2 focus:outline-slate-900'
 
 interface ArticleActionsProps {
   article: ArticleSummary
@@ -32,7 +30,7 @@ export function ArticleActions({ article, onArchive, onFavorite, onDelete }: Art
           type="button"
           onClick={onArchive}
           aria-label={`${article.isArchived ? 'Move to inbox' : 'Archive'} “${name}”`}
-          className={actionClass}
+          className={smallButtonClass}
         >
           {article.isArchived ? 'Move to inbox' : 'Archive'}
         </button>
@@ -41,7 +39,7 @@ export function ArticleActions({ article, onArchive, onFavorite, onDelete }: Art
           onClick={onFavorite}
           aria-pressed={article.isFavorite}
           aria-label={`Favorite “${name}”`}
-          className={actionClass}
+          className={smallButtonClass}
         >
           {article.isFavorite ? '★ Favorite' : '☆ Favorite'}
         </button>
@@ -52,7 +50,7 @@ export function ArticleActions({ article, onArchive, onFavorite, onDelete }: Art
           aria-expanded={editingTags}
           aria-controls={editorId}
           aria-label={`Edit tags of “${name}”`}
-          className={actionClass}
+          className={smallButtonClass}
         >
           Edit tags
         </button>
@@ -60,7 +58,7 @@ export function ArticleActions({ article, onArchive, onFavorite, onDelete }: Art
           type="button"
           onClick={onDelete}
           aria-label={`Delete “${name}”`}
-          className={actionClass}
+          className={smallButtonClass}
         >
           Delete
         </button>

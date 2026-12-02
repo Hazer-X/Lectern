@@ -16,7 +16,7 @@ export function RouteError() {
       ) : (
         <>
           <h1 className="text-2xl font-semibold">Something went wrong</h1>
-          <p role="alert" className="mt-2 text-slate-700">
+          <p role="alert" className="mt-2 text-muted">
             This page hit an unexpected error. Reloading usually helps.
           </p>
           <button

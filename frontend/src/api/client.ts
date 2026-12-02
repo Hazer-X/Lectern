@@ -45,6 +45,8 @@ function getAntiforgeryToken(): Promise<string> {
 interface RequestOptions {
   method?: Method
   body?: unknown
+  /** Lets the request finish after the page is closed (small bodies only). */
+  keepalive?: boolean
 }
 
 /**
@@ -76,6 +78,7 @@ async function send<T>(path: string, options: RequestOptions): Promise<T> {
     headers,
     credentials: 'same-origin',
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    keepalive: options.keepalive,
   })
   if (!response.ok) throw await toApiError(response)
   return response.status === 204 ? (undefined as T) : ((await response.json()) as T)

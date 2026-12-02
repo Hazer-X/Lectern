@@ -1,45 +1,9 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, test, vi } from 'vitest'
-import { fakeApi, json, type RecordedCall } from '../../test/fakeApi'
+import { describe, expect, test, vi } from 'vitest'
+import { fakeApi, json } from '../../test/fakeApi'
 import { article, signedIn } from '../../test/fixtures'
+import { readerServer } from '../../test/readerServer'
 import { renderApp } from '../../test/renderApp'
-import type { ArticleContent, ArticleSummary } from '../articles/api'
-
-function content(overrides: Partial<ArticleContent> = {}): ArticleContent {
-  return {
-    html: '<p>The first paragraph.</p><h1>A section</h1>',
-    byline: 'Ada Lovelace',
-    publishedAt: '2026-10-03T08:30:00Z',
-    wordCount: 900,
-    language: 'en',
-    canonicalUrl: 'https://example.com/canonical',
-    ...overrides,
-  }
-}
-
-/**
- * One article whose summary the test can change, e.g. to finish a fetch while the page polls. PATCH changes the
- * fields that are not null, like the Api.
- */
-function readerServer(initial: ArticleSummary) {
-  let current = initial
-  return {
-    set: (next: ArticleSummary) => (current = next),
-    handlers: {
-      ...signedIn,
-      [`GET /api/articles/${initial.id}`]: () => json(200, current),
-      [`PATCH /api/articles/${initial.id}`]: (call: RecordedCall) => {
-        const sent = Object.entries(call.body as object).filter(([, value]) => value !== null)
-        current = { ...current, ...Object.fromEntries(sent) }
-        return json(200, current)
-      },
-      [`GET /api/articles/${initial.id}/content`]: () =>
-        current.status === 'Ready' ? json(200, content()) : json(404, { title: 'Not Found' }),
-    },
-  }
-}
-
-afterEach(() => vi.restoreAllMocks())
 
 describe('reader', () => {
   test('the library opens articles in the reader', async () => {

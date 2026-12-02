@@ -22,7 +22,7 @@ export function TextField({ label, hint, ...input }: TextFieldProps) {
         {...input}
       />
       {hint && (
-        <p id={hintId} className="text-sm text-slate-600">
+        <p id={hintId} className="text-sm text-muted">
           {hint}
         </p>
       )}

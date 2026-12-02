@@ -116,6 +116,31 @@ export function useUpdateArticle() {
   })
 }
 
+/**
+ * Saves how far the article has been read. Not a mutation: it may be sent while the reader closes, so it must not
+ * depend on a mounted component. keepalive lets it finish when the tab closes.
+ */
+export async function saveProgress(
+  queryClient: QueryClient,
+  id: number,
+  progressPercent: number,
+): Promise<void> {
+  const saved = await api<ArticleSummary>(`/api/articles/${id}`, {
+    method: 'PATCH',
+    body: {
+      isArchived: null,
+      isFavorite: null,
+      progressPercent,
+    } satisfies Schemas['UpdateArticleRequest'],
+    keepalive: true,
+  })
+  // Only the progress: an archive or favorite change made meanwhile has its own request and rollback.
+  changeCachedArticle(queryClient, id, (article) => ({
+    ...article,
+    progressPercent: saved.progressPercent,
+  }))
+}
+
 /** Removes the article from every list at once; puts it back if the server refuses. */
 export function useDeleteArticle() {
   const queryClient = useQueryClient()

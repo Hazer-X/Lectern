@@ -34,9 +34,9 @@ export function ArticleList({ filters }: { filters: ArticleFilters }) {
         </div>
       )}
       {items.length === 0 ? (
-        <p className="text-slate-700">{emptyMessage(filters)}</p>
+        <p className="text-muted">{emptyMessage(filters)}</p>
       ) : (
-        <ul aria-label="Articles" className="flex flex-col divide-y divide-slate-200">
+        <ul aria-label="Articles" className="flex flex-col divide-y divide-line">
           {items.map((article) => (
             <li key={article.id} className="py-4">
               <ArticleCard

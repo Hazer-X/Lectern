@@ -57,7 +57,7 @@ export function CredentialsForm(props: CredentialsFormProps) {
             {props.pending ? props.pendingLabel : props.submitLabel}
           </button>
         </form>
-        {props.footer && <div className="mt-6 text-slate-700">{props.footer}</div>}
+        {props.footer && <div className="mt-6 text-muted">{props.footer}</div>}
       </div>
     </AppShell>
   )

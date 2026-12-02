@@ -40,7 +40,7 @@ export function TagEditor({ article, onDone }: { article: ArticleSummary; onDone
   const error = createTag.error ?? setTags.error
 
   return (
-    <div className="flex flex-col gap-4 rounded border border-slate-300 p-4">
+    <div className="flex flex-col gap-4 rounded border border-line p-4">
       {error && <ErrorAlert error={error} />}
       <fieldset>
         <legend className="font-medium">Tags for “{name}”</legend>
@@ -61,7 +61,7 @@ export function TagEditor({ article, onDone }: { article: ArticleSummary; onDone
             ))}
           </ul>
         ) : (
-          <p className="mt-2 text-slate-700">No tags yet. Create one below.</p>
+          <p className="mt-2 text-muted">No tags yet. Create one below.</p>
         )}
       </fieldset>
       <form onSubmit={addTag} className="flex items-end gap-2">

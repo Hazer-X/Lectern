@@ -1,4 +1,5 @@
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
+import { secondaryButtonClass } from '../../components/styles'
 import { safeReturnTo, useAuthOptions, useLogin, useMe } from './api'
 import { CredentialsForm } from './CredentialsForm'
 
@@ -47,7 +48,7 @@ export function LoginPage() {
             // A full-page navigation: the provider's sign-in page can't run inside fetch().
             <a
               href={`/api/auth/oidc/login?returnTo=${encodeURIComponent(returnTo)}`}
-              className="rounded border border-slate-900 px-4 py-2 text-center font-medium focus:outline-2 focus:outline-offset-2 focus:outline-slate-900"
+              className={`${secondaryButtonClass} text-center`}
             >
               Sign in with {oidc.displayName}
             </a>

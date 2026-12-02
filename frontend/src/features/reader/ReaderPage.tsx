@@ -1,4 +1,4 @@
-import { Fragment, useEffect } from 'react'
+import { Fragment, useEffect, useRef } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../../api/client'
 import { ErrorAlert } from '../../components/ErrorAlert'
@@ -13,7 +13,10 @@ import {
   type ArticleSummary,
 } from '../articles/api'
 import { useArticleActions } from '../articles/useArticleActions'
+import { defaultSettings, useReaderSettings } from '../settings/api'
 import { ArticleRenderer } from './ArticleRenderer'
+import { ReaderSettingsPanel } from './ReaderSettingsPanel'
+import { useReadingProgress } from './useReadingProgress'
 
 /** /articles/:id. Anything but a positive whole number is not an article address. */
 export function ReaderPage() {
@@ -61,7 +64,8 @@ function Reader({ id }: { id: number }) {
         onFavorite={() => actions.toggleFavorite(summary)}
         onDelete={() => actions.confirmDelete(summary, () => void navigate('/'))}
       />
-      <div className="border-t border-slate-200 pt-6">
+      <ReaderSettingsPanel />
+      <div className="border-t border-line pt-6">
         <ArticleBody article={summary} content={content} />
       </div>
     </article>
@@ -79,9 +83,23 @@ function ArticleBody({
   if (article.status !== 'Ready') return <NotReady article={article} />
   if (content.isPending) return <output>Loading the article…</output>
   if (content.isError) return <ErrorAlert error={content.error} />
+  return <ArticleText article={article} content={content.data} />
+}
+
+/** The article in the reader's font, size and line width, resuming where reading stopped. */
+function ArticleText({ article, content }: { article: ArticleSummary; content: ArticleContent }) {
+  const body = useRef<HTMLDivElement>(null)
+  const settings = useReaderSettings().data ?? defaultSettings
+  useReadingProgress(article, body)
   return (
-    <div lang={content.data.language ?? undefined} className="article-body">
-      <ArticleRenderer html={content.data.html} />
+    <div
+      ref={body}
+      lang={content.language ?? undefined}
+      data-font={settings.fontFamily.toLowerCase()}
+      style={{ fontSize: `${settings.fontSize}px`, maxWidth: `${settings.lineWidth}ch` }}
+      className="article-body"
+    >
+      <ArticleRenderer html={content.html} />
     </div>
   )
 }
@@ -128,7 +146,7 @@ function ArticleDetails({
   if (details.length === 0) return null
 
   return (
-    <p className="text-sm text-slate-700">
+    <p className="text-sm text-muted">
       {details.map((detail, index) => (
         <Fragment key={index}>
           {index > 0 && ' · '}
@@ -151,7 +169,7 @@ function NotReady({ article }: { article: ArticleSummary }) {
   } else {
     message = `The last attempt to fetch this article failed. ${article.failureReason} Lectern will try again.`
   }
-  return <output className="block text-slate-800">{message}</output>
+  return <output className="block">{message}</output>
 }
 
 /** Names the browser tab (and history entry) after the article. */

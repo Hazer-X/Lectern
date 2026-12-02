@@ -9,14 +9,14 @@ interface AppShellProps {
 
 export function AppShell({ children, headerEnd, nav }: AppShellProps) {
   return (
-    <div className="min-h-dvh bg-white text-slate-900">
+    <div className="min-h-dvh">
       <a
         href="#main"
-        className="sr-only rounded bg-slate-900 px-4 py-2 text-white focus:not-sr-only focus:absolute focus:top-2 focus:left-2"
+        className="sr-only rounded bg-ink px-4 py-2 text-on-ink focus:not-sr-only focus:absolute focus:top-2 focus:left-2"
       >
         Skip to content
       </a>
-      <header className="border-b border-slate-200 px-4 py-3">
+      <header className="border-b border-line px-4 py-3">
         <div className="flex items-center justify-between gap-4">
           <p className="text-lg font-semibold">Lectern</p>
           {headerEnd}

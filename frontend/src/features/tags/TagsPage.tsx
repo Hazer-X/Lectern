@@ -19,10 +19,10 @@ export function TagsPage() {
         </div>
       )}
       {tags.data?.length === 0 && (
-        <p className="mt-6 text-slate-700">No tags yet. Add tags to an article from its card.</p>
+        <p className="mt-6 text-muted">No tags yet. Add tags to an article from its card.</p>
       )}
       {tags.data && tags.data.length > 0 && (
-        <ul className="mt-6 flex flex-col divide-y divide-slate-200">
+        <ul className="mt-6 flex flex-col divide-y divide-line">
           {tags.data.map((tag) => (
             <li key={tag.id} className="py-3">
               <TagRow tag={tag} />
@@ -91,7 +91,7 @@ function TagRow({ tag }: { tag: TagSummary }) {
         <Link to={`/?tag=${tag.id}`} className="font-medium underline">
           {tag.name}
         </Link>
-        <span className="text-sm text-slate-700">{articles}</span>
+        <span className="text-sm text-muted">{articles}</span>
         <button
           type="button"
           onClick={() => setRenaming(true)}

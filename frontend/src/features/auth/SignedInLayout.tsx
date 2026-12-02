@@ -1,12 +1,15 @@
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { errorMessage } from '../../api/client'
 import { AppShell } from '../../components/AppShell'
+import { smallButtonClass } from '../../components/styles'
+import { useReaderTheme } from '../settings/theme'
 import { useLogout, useMe, type User } from './api'
 
 /** Layout for every page that needs a signed-in user; signed-out visitors go to the sign-in page and come back after. */
 export function SignedInLayout() {
   const me = useMe()
   const location = useLocation()
+  useReaderTheme(Boolean(me.data))
 
   if (me.isPending) {
     return (
@@ -77,12 +80,12 @@ function UserMenu({ user }: { user: User }) {
           logout.mutate(undefined, { onSuccess: () => navigate('/login', { replace: true }) })
         }
         disabled={logout.isPending}
-        className="rounded border border-slate-400 px-3 py-1 focus:outline-2 focus:outline-offset-2 focus:outline-slate-900"
+        className={smallButtonClass}
       >
         Sign out
       </button>
       {logout.isError && (
-        <p role="alert" className="text-red-800">
+        <p role="alert" className="text-danger">
           Sign-out failed. {errorMessage(logout.error)}
         </p>
       )}

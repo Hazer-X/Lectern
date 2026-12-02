@@ -36,11 +36,11 @@ function BookmarkletHelp() {
   }, [])
 
   return (
-    <section aria-labelledby="bookmarklet-heading" className="mt-10 border-t border-slate-200 pt-6">
+    <section aria-labelledby="bookmarklet-heading" className="mt-10 border-t border-line pt-6">
       <h2 id="bookmarklet-heading" className="text-lg font-semibold">
         Save from any page
       </h2>
-      <p className="mt-2 text-slate-700">
+      <p className="mt-2 text-muted">
         Drag this button to your bookmarks bar. On any article, click the bookmark to bring the link
         here.
       </p>

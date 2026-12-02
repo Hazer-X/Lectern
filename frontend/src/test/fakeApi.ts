@@ -1,4 +1,5 @@
 import { vi } from 'vitest'
+import { defaultSettings } from '../features/settings/api'
 
 export interface RecordedCall {
   method: string
@@ -23,6 +24,7 @@ const defaults: Record<string, Handler> = {
   // An empty library, so signed-in pages render without extra setup.
   'GET /api/articles': () => json(200, { items: [], nextCursor: null }),
   'GET /api/tags': () => json(200, []),
+  'GET /api/settings': () => json(200, defaultSettings),
 }
 
 /**
