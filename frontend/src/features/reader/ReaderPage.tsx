@@ -1,8 +1,9 @@
-import { Fragment, useEffect, useRef } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../../api/client'
 import { ErrorAlert } from '../../components/ErrorAlert'
 import { NotFoundPage } from '../../components/NotFoundPage'
+import { useKeyboardShortcuts } from '../../components/useKeyboardShortcuts'
 import { ArticleActions } from '../articles/ArticleActions'
 import {
   articleName,
@@ -31,7 +32,19 @@ function Reader({ id }: { id: number }) {
   const content = useArticleContent(id, article.data?.status === 'Ready')
   const actions = useArticleActions()
   const navigate = useNavigate()
+  const goBack = useGoBack()
+  const [settingsOpen, setSettingsOpen] = useState(false)
   useDocumentTitle(article.data ? articleName(article.data) : null)
+  useKeyboardShortcuts({
+    a: () => {
+      if (article.data) actions.toggleArchived(article.data)
+    },
+    s: () => {
+      if (article.data) actions.toggleFavorite(article.data)
+    },
+    // While the settings are open, Esc closes them (the panel handles that).
+    ...(settingsOpen ? {} : { Escape: goBack }),
+  })
 
   if (article.isPending) return <output>Loading…</output>
   if (article.isError) {
@@ -64,7 +77,7 @@ function Reader({ id }: { id: number }) {
         onFavorite={() => actions.toggleFavorite(summary)}
         onDelete={() => actions.confirmDelete(summary, () => void navigate('/'))}
       />
-      <ReaderSettingsPanel />
+      <ReaderSettingsPanel open={settingsOpen} onOpenChange={setSettingsOpen} />
       <div className="border-t border-line pt-6">
         <ArticleBody article={summary} content={content} />
       </div>
@@ -105,17 +118,21 @@ function ArticleText({ article, content }: { article: ArticleSummary; content: A
 }
 
 /** Back where the reader came from; the inbox when the article was opened directly. */
-function BackLink() {
+function useGoBack(): () => void {
   const location = useLocation()
   const navigate = useNavigate()
   const cameFromTheApp = location.key !== 'default'
+  return () => void (cameFromTheApp ? navigate(-1) : navigate('/'))
+}
+
+function BackLink() {
+  const goBack = useGoBack()
   return (
     <Link
       to="/"
       onClick={(event) => {
-        if (!cameFromTheApp) return
         event.preventDefault()
-        void navigate(-1)
+        goBack()
       }}
       className="self-start text-sm font-medium underline underline-offset-2"
     >

@@ -1,14 +1,20 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { ErrorAlert } from '../../components/ErrorAlert'
 import { secondaryButtonClass } from '../../components/styles'
 import { useArticles } from '../articles/api'
 import type { ArticleFilters } from '../articles/cache'
 import { useArticleActions } from '../articles/useArticleActions'
 import { ArticleCard } from './ArticleCard'
+import { useLibraryShortcuts } from './useLibraryShortcuts'
 
 export function ArticleList({ filters }: { filters: ArticleFilters }) {
   const articles = useArticles(filters)
   const actions = useArticleActions()
+  const items = useMemo(
+    () => articles.data?.pages.flatMap((page) => page.items) ?? [],
+    [articles.data],
+  )
+  const list = useLibraryShortcuts(items, actions)
 
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = articles
   const loadMore = useCallback(() => {
@@ -24,8 +30,6 @@ export function ArticleList({ filters }: { filters: ArticleFilters }) {
     )
   }
 
-  const items = articles.data.pages.flatMap((page) => page.items)
-
   return (
     <div className="mt-6">
       {actions.problem && (
@@ -36,7 +40,7 @@ export function ArticleList({ filters }: { filters: ArticleFilters }) {
       {items.length === 0 ? (
         <p className="text-muted">{emptyMessage(filters)}</p>
       ) : (
-        <ul aria-label="Articles" className="flex flex-col divide-y divide-line">
+        <ul ref={list} aria-label="Articles" className="flex flex-col divide-y divide-line">
           {items.map((article) => (
             <li key={article.id} className="py-4">
               <ArticleCard

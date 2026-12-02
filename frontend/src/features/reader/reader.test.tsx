@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, test, vi } from 'vitest'
 import { fakeApi, json } from '../../test/fakeApi'
 import { article, signedIn } from '../../test/fixtures'
+import { press } from '../../test/keyboard'
 import { readerServer } from '../../test/readerServer'
 import { renderApp } from '../../test/renderApp'
 
@@ -145,5 +146,57 @@ describe('reader', () => {
     fireEvent.click(await within(main).findByRole('link', { name: '← Back' }))
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+  })
+})
+
+describe('reader shortcuts', () => {
+  test('a and s archive and favorite the article', async () => {
+    const { calls } = fakeApi(readerServer(article(1)).handlers)
+    renderApp('/articles/1')
+    await screen.findByText('The first paragraph.')
+
+    press('a')
+    await screen.findByRole('button', { name: 'Move to inbox “Post 1”' })
+    press('s')
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Favorite “Post 1”' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      ),
+    )
+    expect(calls.filter((c) => c.method === 'PATCH').map((c) => c.body)).toEqual([
+      { isArchived: true, isFavorite: null, progressPercent: null },
+      { isArchived: null, isFavorite: true, progressPercent: null },
+    ])
+  })
+
+  test('Esc goes back to the list', async () => {
+    fakeApi({
+      ...readerServer(article(1)).handlers,
+      'GET /api/articles': () => json(200, { items: [article(1)], nextCursor: null }),
+    })
+    const { router } = renderApp('/archive')
+    fireEvent.click(await screen.findByRole('link', { name: 'Post 1' }))
+    await screen.findByText('The first paragraph.')
+
+    press('Escape')
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/archive'))
+  })
+
+  test('Esc closes the reader settings first, and focus goes back to their button', async () => {
+    fakeApi(readerServer(article(1)).handlers)
+    const { router } = renderApp('/articles/1')
+    await screen.findByText('The first paragraph.')
+    const button = screen.getByRole('button', { name: 'Reader settings' })
+    fireEvent.click(button)
+    screen.getByRole('radio', { name: 'Dark' }).focus()
+
+    press('Escape')
+
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    expect(button).toHaveFocus()
+    expect(router.state.location.pathname).toBe('/articles/1')
   })
 })

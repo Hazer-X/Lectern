@@ -1,4 +1,6 @@
+import { useRef } from 'react'
 import { useSearchParams } from 'react-router'
+import { useKeyboardShortcuts } from '../../components/useKeyboardShortcuts'
 import type { ArticleFilters, ArticleView } from '../articles/cache'
 import { SaveLinkForm } from '../save/SaveLinkForm'
 import { ArticleList } from './ArticleList'
@@ -14,6 +16,8 @@ const titles: Record<ArticleView, string> = {
 /** One view of the library. Search and tag live in the URL, so they survive reloads and work with Back. */
 export function LibraryPage({ view }: { view: ArticleView }) {
   const [params, setParams] = useSearchParams()
+  const searchInput = useRef<HTMLInputElement>(null)
+  useKeyboardShortcuts({ '/': () => searchInput.current?.focus() })
   const tagParam = params.get('tag')
   const filters: ArticleFilters = {
     view,
@@ -38,7 +42,11 @@ export function LibraryPage({ view }: { view: ArticleView }) {
         </section>
       )}
       <div className="mt-8 flex flex-wrap items-end gap-4">
-        <SearchBox value={filters.q ?? ''} onSearch={(q) => setParam('q', q)} />
+        <SearchBox
+          value={filters.q ?? ''}
+          onSearch={(q) => setParam('q', q)}
+          inputRef={searchInput}
+        />
         <TagFilter value={filters.tag} onChange={(tag) => setParam('tag', tag)} />
       </div>
       <ArticleList filters={filters} />

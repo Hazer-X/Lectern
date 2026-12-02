@@ -1,6 +1,7 @@
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { errorMessage } from '../../api/client'
 import { AppShell } from '../../components/AppShell'
+import { ShortcutsHelp } from '../../components/ShortcutsHelp'
 import { smallButtonClass } from '../../components/styles'
 import { useReaderTheme } from '../settings/theme'
 import { useLogout, useMe, type User } from './api'
@@ -31,7 +32,15 @@ export function SignedInLayout() {
   }
 
   return (
-    <AppShell headerEnd={<UserMenu user={me.data} />} nav={<MainNav />}>
+    <AppShell
+      headerEnd={
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          <ShortcutsHelp />
+          <UserMenu user={me.data} />
+        </div>
+      }
+      nav={<MainNav />}
+    >
       <Outlet />
     </AppShell>
   )

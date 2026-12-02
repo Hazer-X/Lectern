@@ -19,7 +19,11 @@ export function ArticleCard({ article, ...actions }: ArticleCardProps) {
   return (
     <article className="flex flex-col gap-2">
       <h2 className="text-lg font-semibold break-words">
-        <Link to={`/articles/${article.id}`} className="underline-offset-2 hover:underline">
+        <Link
+          to={`/articles/${article.id}`}
+          data-article-link
+          className="underline-offset-2 hover:underline"
+        >
           {articleName(article)}
         </Link>
       </h2>

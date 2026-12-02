@@ -1,8 +1,15 @@
-import { useId, type FormEvent } from 'react'
+import { useId, type FormEvent, type Ref } from 'react'
 import { inputClass, secondaryButtonClass } from '../../components/styles'
 
+interface SearchBoxProps {
+  value: string
+  onSearch: (q: string) => void
+  /** For the "/" shortcut, which focuses the field. */
+  inputRef: Ref<HTMLInputElement>
+}
+
 /** Searches on submit (Enter or the button), not on every keystroke. */
-export function SearchBox({ value, onSearch }: { value: string; onSearch: (q: string) => void }) {
+export function SearchBox({ value, onSearch, inputRef }: SearchBoxProps) {
   const id = useId()
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -18,8 +25,10 @@ export function SearchBox({ value, onSearch }: { value: string; onSearch: (q: st
             Search
           </label>
           <input
+            ref={inputRef}
             id={id}
             key={value}
+            aria-keyshortcuts="/"
             type="search"
             name="q"
             defaultValue={value}

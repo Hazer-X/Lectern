@@ -1,6 +1,7 @@
-import { useId, useState } from 'react'
+import { useId, useRef } from 'react'
 import { ErrorAlert } from '../../components/ErrorAlert'
 import { smallButtonClass } from '../../components/styles'
+import { useKeyboardShortcuts } from '../../components/useKeyboardShortcuts'
 import {
   readerLimits,
   useChangeSettings,
@@ -22,19 +23,35 @@ const fontOptions: { value: ReaderFont; label: string }[] = [
   { value: 'Mono', label: 'Monospace' },
 ]
 
+interface ReaderSettingsPanelProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}
+
 /**
  * A button that shows the reader's theme and text settings below it (a disclosure, so the article stays usable
- * while it is open). Changes apply as they are made.
+ * while it is open). Changes apply as they are made. Esc closes the panel and puts focus back on the button.
  */
-export function ReaderSettingsPanel() {
+export function ReaderSettingsPanel({ open, onOpenChange }: ReaderSettingsPanelProps) {
   const panelId = useId()
-  const [open, setOpen] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
+  useKeyboardShortcuts(
+    open
+      ? {
+          Escape: () => {
+            onOpenChange(false)
+            button.current?.focus()
+          },
+        }
+      : {},
+  )
 
   return (
     <div className="flex flex-col gap-2">
       <button
+        ref={button}
         type="button"
-        onClick={() => setOpen((isOpen) => !isOpen)}
+        onClick={() => onOpenChange(!open)}
         aria-expanded={open}
         aria-controls={panelId}
         className={`${smallButtonClass} self-start`}
