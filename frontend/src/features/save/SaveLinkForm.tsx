@@ -2,7 +2,13 @@ import type { FormEvent } from 'react'
 import { ErrorAlert } from '../../components/ErrorAlert'
 import { primaryButtonClass } from '../../components/styles'
 import { TextField } from '../../components/TextField'
-import { isBeingFetched, useArticle, useSaveArticle, type ArticleSummary } from '../articles/api'
+import {
+  articleName,
+  isBeingFetched,
+  useArticle,
+  useSaveArticle,
+  type ArticleSummary,
+} from '../articles/api'
 
 interface SaveLinkFormProps {
   /** Prefills the link, e.g. from the bookmarklet. */
@@ -54,7 +60,7 @@ function SavedArticle({ id, onSaveAnother }: { id: number; onSaveAnother: () => 
 }
 
 function statusMessage(article: ArticleSummary): string {
-  const name = article.title ?? article.url
+  const name = articleName(article)
   if (isBeingFetched(article)) return `Saved. Fetching ${name}…`
   if (article.status === 'Ready') return `Saved “${name}”. It's ready to read.`
   if (article.status === 'Failed')

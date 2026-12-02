@@ -20,6 +20,7 @@ export const articleKeys = {
   lists: ['articles', 'list'] as const,
   list: (filters: ArticleFilters) => ['articles', 'list', filters] as const,
   detail: (id: number) => ['articles', 'detail', id] as const,
+  content: (id: number) => ['articles', 'content', id] as const,
 }
 
 /** Mirrors the server's view filters, so a changed article leaves lists it no longer belongs in. */

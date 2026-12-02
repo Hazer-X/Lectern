@@ -1,23 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { errorMessage } from '../../api/client'
+import { useCallback, useEffect, useRef } from 'react'
 import { ErrorAlert } from '../../components/ErrorAlert'
 import { secondaryButtonClass } from '../../components/styles'
-import {
-  useArticles,
-  useDeleteArticle,
-  useUpdateArticle,
-  type ArticleChanges,
-  type ArticleSummary,
-} from '../articles/api'
+import { useArticles } from '../articles/api'
 import type { ArticleFilters } from '../articles/cache'
+import { useArticleActions } from '../articles/useArticleActions'
 import { ArticleCard } from './ArticleCard'
 
 export function ArticleList({ filters }: { filters: ArticleFilters }) {
   const articles = useArticles(filters)
-  const update = useUpdateArticle()
-  const remove = useDeleteArticle()
-  // The last change the server refused. The list already shows the article as it was again.
-  const [problem, setProblem] = useState<string | null>(null)
+  const actions = useArticleActions()
 
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = articles
   const loadMore = useCallback(() => {
@@ -35,25 +26,11 @@ export function ArticleList({ filters }: { filters: ArticleFilters }) {
 
   const items = articles.data.pages.flatMap((page) => page.items)
 
-  const change = (article: ArticleSummary, changes: ArticleChanges, action: string) => {
-    setProblem(null)
-    update.mutate(
-      { id: article.id, changes },
-      { onError: (error) => setProblem(refused(action, article, error)) },
-    )
-  }
-
-  const confirmDelete = (article: ArticleSummary) => {
-    if (!window.confirm(`Delete “${nameOf(article)}”? This can't be undone.`)) return
-    setProblem(null)
-    remove.mutate(article.id, { onError: (error) => setProblem(refused('delete', article, error)) })
-  }
-
   return (
     <div className="mt-6">
-      {problem && (
+      {actions.problem && (
         <div className="mb-4">
-          <ErrorAlert error={problem} />
+          <ErrorAlert error={actions.problem} />
         </div>
       )}
       {items.length === 0 ? (
@@ -64,21 +41,9 @@ export function ArticleList({ filters }: { filters: ArticleFilters }) {
             <li key={article.id} className="py-4">
               <ArticleCard
                 article={article}
-                onArchive={() =>
-                  change(
-                    article,
-                    { isArchived: !article.isArchived },
-                    article.isArchived ? 'move to the inbox' : 'archive',
-                  )
-                }
-                onFavorite={() =>
-                  change(
-                    article,
-                    { isFavorite: !article.isFavorite },
-                    article.isFavorite ? 'unfavorite' : 'favorite',
-                  )
-                }
-                onDelete={() => confirmDelete(article)}
+                onArchive={() => actions.toggleArchived(article)}
+                onFavorite={() => actions.toggleFavorite(article)}
+                onDelete={() => actions.confirmDelete(article)}
               />
             </li>
           ))}
@@ -119,14 +84,6 @@ function LoadMore({ onLoad, loading }: { onLoad: () => void; loading: boolean })
       {loading ? 'Loading…' : 'Load more'}
     </button>
   )
-}
-
-function nameOf(article: ArticleSummary): string {
-  return article.title ?? article.url
-}
-
-function refused(action: string, article: ArticleSummary, error: unknown): string {
-  return `Could not ${action} “${nameOf(article)}”. ${errorMessage(error)}`
 }
 
 function emptyMessage({ view, q, tag }: ArticleFilters): string {

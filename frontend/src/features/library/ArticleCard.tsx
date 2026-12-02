@@ -1,10 +1,6 @@
-import { useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { isBeingFetched, type ArticleSummary } from '../articles/api'
-import { TagEditor } from '../tags/TagEditor'
-
-const actionClass =
-  'rounded border border-slate-400 px-3 py-1 text-sm focus:outline-2 focus:outline-offset-2 focus:outline-slate-900'
+import { ArticleActions } from '../articles/ArticleActions'
+import { articleName, isBeingFetched, type ArticleSummary } from '../articles/api'
 
 interface ArticleCardProps {
   article: ArticleSummary
@@ -13,17 +9,7 @@ interface ArticleCardProps {
   onDelete: () => void
 }
 
-export function ArticleCard({ article, onArchive, onFavorite, onDelete }: ArticleCardProps) {
-  const name = article.title ?? article.url
-  const editorId = useId()
-  const [editingTags, setEditingTags] = useState(false)
-  const editTagsButton = useRef<HTMLButtonElement>(null)
-
-  // The editor's own buttons disappear with it, so focus goes back to the button that opened it.
-  const closeTagEditor = () => {
-    setEditingTags(false)
-    editTagsButton.current?.focus()
-  }
+export function ArticleCard({ article, ...actions }: ArticleCardProps) {
   const details = [
     article.siteName,
     article.readingMinutes ? `${article.readingMinutes} min read` : null,
@@ -33,14 +19,9 @@ export function ArticleCard({ article, onArchive, onFavorite, onDelete }: Articl
   return (
     <article className="flex flex-col gap-2">
       <h2 className="text-lg font-semibold break-words">
-        <a
-          href={article.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="underline-offset-2 hover:underline"
-        >
-          {name}
-        </a>
+        <Link to={`/articles/${article.id}`} className="underline-offset-2 hover:underline">
+          {articleName(article)}
+        </Link>
       </h2>
       {details.length > 0 && <p className="text-sm text-slate-700">{details.join(' · ')}</p>}
       {article.excerpt && <p className="text-slate-800">{article.excerpt}</p>}
@@ -58,53 +39,12 @@ export function ArticleCard({ article, onArchive, onFavorite, onDelete }: Articl
           ))}
         </ul>
       )}
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={onArchive}
-          aria-label={`${article.isArchived ? 'Move to inbox' : 'Archive'} “${name}”`}
-          className={actionClass}
-        >
-          {article.isArchived ? 'Move to inbox' : 'Archive'}
-        </button>
-        <button
-          type="button"
-          onClick={onFavorite}
-          aria-pressed={article.isFavorite}
-          aria-label={`Favorite “${name}”`}
-          className={actionClass}
-        >
-          {article.isFavorite ? '★ Favorite' : '☆ Favorite'}
-        </button>
-        <button
-          ref={editTagsButton}
-          type="button"
-          onClick={() => setEditingTags((open) => !open)}
-          aria-expanded={editingTags}
-          aria-controls={editorId}
-          aria-label={`Edit tags of “${name}”`}
-          className={actionClass}
-        >
-          Edit tags
-        </button>
-        <button
-          type="button"
-          onClick={onDelete}
-          aria-label={`Delete “${name}”`}
-          className={actionClass}
-        >
-          Delete
-        </button>
-      </div>
-      {editingTags && (
-        <div id={editorId}>
-          <TagEditor article={article} onDone={closeTagEditor} />
-        </div>
-      )}
+      <ArticleActions article={article} {...actions} />
     </article>
   )
 }
 
+/** A line about fetching, or null once the article is ready. */
 function fetchState(article: ArticleSummary): string | null {
   if (isBeingFetched(article)) return 'Fetching…'
   if (article.status === 'Failed') return `Could not fetch: ${article.failureReason}`

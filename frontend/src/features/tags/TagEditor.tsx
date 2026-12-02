@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { ErrorAlert } from '../../components/ErrorAlert'
 import { primaryButtonClass, secondaryButtonClass } from '../../components/styles'
 import { TextField } from '../../components/TextField'
-import { useSetArticleTags, type ArticleSummary } from '../articles/api'
+import { articleName, useSetArticleTags, type ArticleSummary } from '../articles/api'
 import { maxTagNameLength, useCreateTag, useTags } from './api'
 
 /**
@@ -14,7 +14,7 @@ export function TagEditor({ article, onDone }: { article: ArticleSummary; onDone
   const createTag = useCreateTag()
   const setTags = useSetArticleTags()
   const [selected, setSelected] = useState(() => new Set(article.tags.map((tag) => tag.id)))
-  const name = article.title ?? article.url
+  const name = articleName(article)
 
   const toggle = (id: number) =>
     setSelected((current) => {

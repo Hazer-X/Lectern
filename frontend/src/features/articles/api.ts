@@ -13,6 +13,8 @@ import { articleKeys, changeCachedArticle, type ArticleFilters } from './cache'
 /** An article without its body. `failureReason` is also set while a retry is scheduled. */
 export type ArticleSummary = Schemas['ArticleSummary']
 export type ArticlePage = Schemas['ArticlePage']
+/** The sanitized body and the details only the reader shows. */
+export type ArticleContent = Schemas['ArticleContentResponse']
 
 /** The fields a reader changes from a list; anything left out stays as it is. */
 export type ArticleChanges = Partial<Record<'isArchived' | 'isFavorite', boolean>>
@@ -26,6 +28,11 @@ export function isBeingFetched(article: ArticleSummary): boolean {
     article.status === 'Fetching' ||
     (article.status === 'Pending' && article.failureReason === null)
   )
+}
+
+/** The title, or the link while there is none yet. */
+export function articleName(article: ArticleSummary): string {
+  return article.title ?? article.url
 }
 
 export function listUrl(filters: ArticleFilters, cursor: string | null): string {
@@ -72,6 +79,15 @@ export function useArticle(id: number) {
     queryFn: () => api<ArticleSummary>(`/api/articles/${id}`),
     refetchInterval: (query) =>
       query.state.data && isBeingFetched(query.state.data) ? detailPollInterval : false,
+  })
+}
+
+/** The article's body, once it is fetched (the server answers 404 before that). */
+export function useArticleContent(id: number, enabled: boolean) {
+  return useQuery({
+    queryKey: articleKeys.content(id),
+    queryFn: () => api<ArticleContent>(`/api/articles/${id}/content`),
+    enabled,
   })
 }
 
